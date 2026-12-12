@@ -19,10 +19,6 @@ export default function SearchCommand() {
   const { results, loading } = useSearchCommand(query, isAdmin);
 
   useEffect(() => {
-    setActiveIndex(0);
-  }, [results]);
-
-  useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -89,6 +85,7 @@ export default function SearchCommand() {
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
+          setActiveIndex(0);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}

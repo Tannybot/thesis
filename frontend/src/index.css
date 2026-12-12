@@ -1189,6 +1189,25 @@ a.glass-card:hover {
   flex: 0 0 auto;
 }
 
+.dashboard-page .page-section,
+.dashboard-page .dashboard-operations-grid,
+.dashboard-page .dashboard-command-body,
+.dashboard-page .grid-stat-tiles,
+.dashboard-page .grid-charts,
+.dashboard-page .dashboard-command-tiles {
+  gap: var(--space-6);
+}
+
+.dashboard-page .ui-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.dashboard-page .dashboard-command-tiles {
+  margin-bottom: 0;
+}
+
 .dashboard-summary-card .ui-card-body {
   padding: var(--space-4);
 }
@@ -2079,9 +2098,20 @@ textarea.input-field {
 
 .animal-card-top {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.animal-card-top > .badge {
+  align-self: flex-end;
+}
+
+.animal-card-heading {
+  display: flex;
   align-items: center;
-  gap: 16px;
-  padding-right: 78px;
+  min-width: 0;
+  gap: var(--space-4);
 }
 
 .animal-card-identity {

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import axios from 'axios';
 import { Bot, Send, Sparkles, X } from 'lucide-react';
 import api from '@/lib/api';
 
@@ -32,12 +33,13 @@ export default function AIAssistant() {
     try {
       const res = await api.post('/ai/assistant/chat', { question: cleanQuestion });
       setMessages((current) => [...current, { role: 'assistant', text: res.data.answer }]);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const detail = axios.isAxiosError<{ detail?: string }>(err) ? err.response?.data?.detail : undefined;
       setMessages((current) => [
         ...current,
         {
           role: 'assistant',
-          text: err.response?.data?.detail || 'I could not answer right now. Check that Ollama is running locally.',
+          text: detail || 'I could not answer right now. Check that Ollama is running locally.',
         },
       ]);
     } finally {

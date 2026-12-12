@@ -8,7 +8,7 @@ from app.database import get_db
 from app.models.animal import Animal
 from app.models.qr_code import QRCode
 from app.models.user import User
-from app.services.qr_service import generate_qr_code, resolve_qr_code_path
+from app.services.qr_service import build_qr_data, generate_qr_code, resolve_qr_code_path
 from app.middleware.auth import get_current_user
 
 router = APIRouter(prefix="/api/qr-codes", tags=["QR Codes"])
@@ -97,7 +97,7 @@ def get_qr_code(
         db.refresh(qr)
 
     qr_path = resolve_qr_code_path(animal.animal_uid, qr.qr_image_path)
-    if not qr_path:
+    if not qr_path or qr.qr_data != build_qr_data(animal.animal_uid):
         qr_data, qr_path = generate_qr_code(animal.animal_uid)
         qr.qr_data = qr_data
 

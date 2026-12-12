@@ -50,9 +50,10 @@ const tooltipStyle = {
 export default function DashboardPage() {
   const { user, isAdmin } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [healthData, setHealthData] = useState<any>(null);
+  const [healthData, setHealthData] = useState<{ monthly_records: { month: string; count: number }[] } | null>(null);
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     loadDashboard();
@@ -60,14 +61,15 @@ export default function DashboardPage() {
 
   async function loadDashboard() {
     try {
-      const [statsRes, healthRes, activityRes] = await Promise.all([
-        api.get('/dashboard/stats'),
-        api.get('/dashboard/health-overview'),
-        api.get('/dashboard/recent-activity'),
+      const [statsRes, healthRes, activityRes] = await Promise.allSettled([
+        api.get<DashboardStats>('/dashboard/stats'),
+        api.get<{ monthly_records: { month: string; count: number }[] }>('/dashboard/health-overview'),
+        api.get<ActivityItem[]>('/dashboard/recent-activity'),
       ]);
-      setStats(statsRes.data);
-      setHealthData(healthRes.data);
-      setActivities(activityRes.data);
+      if (statsRes.status === 'fulfilled') setStats(statsRes.value.data);
+      else setError('Could not load dashboard statistics. Please try again later.');
+      if (healthRes.status === 'fulfilled') setHealthData(healthRes.value.data);
+      if (activityRes.status === 'fulfilled') setActivities(activityRes.value.data);
     } catch (err) {
       console.error('Failed to load dashboard', err);
     } finally {
@@ -79,7 +81,7 @@ export default function DashboardPage() {
     return <div className="flex items-center justify-center py-24"><div className="spinner" /></div>;
   }
 
-  if (!stats) return null;
+  if (!stats) return <div className="empty-state glass-card" role="alert">{error}</div>;
 
   const pendingRecords = stats.health_alerts + stats.upcoming_vaccinations;
   const activePercent = stats.total_animals > 0 ? Math.round((stats.active_animals / stats.total_animals) * 100) : 0;
@@ -113,7 +115,7 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="page-shell">
+    <div className="page-shell dashboard-page">
       <PageHeader
         title={isAdmin ? 'Monitoring Dashboard' : 'My Herd Dashboard'}
         subtitle={
@@ -162,7 +164,7 @@ export default function DashboardPage() {
                     isAnimationActive
                     animationDuration={850}
                     animationEasing="ease-out"
-                    label={(props: any) => `${props.name} (${props.value})`}
+                    label={(props) => `${props.name} (${props.value})`}
                     labelLine={false}
                     stroke="rgba(7, 17, 14, 0.72)"
                     strokeWidth={3}
@@ -331,7 +333,7 @@ export default function DashboardPage() {
             title="Health Records Trend"
             subtitle="Monthly trend for health-related livestock records."
           />
-          {healthData?.monthly_records?.length > 0 ? (
+          {healthData && healthData.monthly_records.length > 0 ? (
             <ResponsiveContainer width="100%" height={340}>
               <AreaChart data={healthData.monthly_records} margin={{ top: 8, right: 10, left: -22, bottom: 0 }}>
                 <defs>

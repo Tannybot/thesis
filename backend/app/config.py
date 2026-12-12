@@ -50,7 +50,7 @@ class Settings(BaseSettings):
 
     # QR Codes
     QR_BASE_URL: Optional[str] = None
-    QR_CODE_BASE_URL: str = "https://livetrack.com/trace"  # Production QR scan route
+    QR_CODE_BASE_URL: Optional[str] = None
 
     # Local AI text generation
     AI_PROVIDER: str = "ollama"

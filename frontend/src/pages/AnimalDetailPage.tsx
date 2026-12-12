@@ -1,9 +1,9 @@
 /* Animal Detail Page — Futuristic neon profile with QR code, health, treatments, timeline */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft, QrCode, Heart, Pill, Syringe, Truck,
-  Beef, Calendar, Weight, Printer, Download, Activity, X
+  Beef, Calendar, Printer, Download, Activity, X
 } from 'lucide-react';
 import api from '@/lib/api';
 import type { AnimalDetail, HealthRecord, Treatment, Vaccination, Movement, TimelineEvent } from '@/types';
@@ -22,10 +22,6 @@ export default function AnimalDetailPage() {
   const [qrBroken, setQrBroken] = useState(false);
   const [qrBlobUrl, setQrBlobUrl] = useState<string | null>(null);
   const [qrFullscreen, setQrFullscreen] = useState(false);
-
-  useEffect(() => {
-    if (id) loadAnimal();
-  }, [id]);
 
   useEffect(() => {
     return () => {
@@ -54,7 +50,8 @@ export default function AnimalDetailPage() {
     };
   }, [qrFullscreen]);
 
-  async function loadAnimal() {
+  const loadAnimal = useCallback(async () => {
+    setLoading(true);
     try {
       const [animalRes, timelineRes] = await Promise.all([
         api.get(`/animals/${id}`),
@@ -88,7 +85,11 @@ export default function AnimalDetailPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [id]);
+
+  useEffect(() => {
+    if (id) void loadAnimal();
+  }, [id, loadAnimal]);
 
   function printQR() {
     window.print();

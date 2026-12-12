@@ -22,7 +22,7 @@ def register_animal(
     current_user: User = Depends(require_user_or_admin),
 ):
     """Register a new animal with automatic UID and QR code generation."""
-    animal = create_animal(db, data, current_user.id)
+    animal = create_animal(db, data, current_user)
     return AnimalResponse(
         id=animal.id, animal_uid=animal.animal_uid, name=animal.name,
         species=animal.species, breed=animal.breed,
@@ -45,7 +45,7 @@ def batch_register(
     """Register multiple animals at once."""
     results = []
     for animal_data in data.animals:
-        animal = create_animal(db, animal_data, current_user.id)
+        animal = create_animal(db, animal_data, current_user)
         results.append(AnimalResponse(
             id=animal.id, animal_uid=animal.animal_uid, name=animal.name,
             species=animal.species, breed=animal.breed,
@@ -131,6 +131,8 @@ def get_animal_by_uid(
     animal = db.query(Animal).filter(Animal.animal_uid == animal_uid).first()
     if not animal:
         raise HTTPException(status_code=404, detail="Animal not found")
+    if current_user.role.name != "admin" and animal.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
 
     return AnimalDetailResponse(
         id=animal.id, animal_uid=animal.animal_uid, name=animal.name,

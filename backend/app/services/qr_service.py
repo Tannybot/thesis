@@ -19,16 +19,20 @@ def _is_local_url(url: str) -> bool:
 
 
 def get_qr_base_url() -> str:
-    """Return a production-safe QR base URL."""
-    configured = settings.QR_CODE_BASE_URL.rstrip("/")
-    if configured and not _is_local_url(configured):
+    """Return the public trace route for the configured frontend."""
+    configured = (settings.QR_CODE_BASE_URL or "").rstrip("/")
+    if configured.endswith("/animals"):
+        configured = f"{configured[:-len('/animals')]}/trace"
+
+    production = settings.APP_ENV.lower() in {"production", "prod"}
+    if configured and (not production or not _is_local_url(configured)):
         return configured
 
     frontend = settings.FRONTEND_URL.rstrip("/")
-    if frontend and not _is_local_url(frontend):
+    if frontend and (not production or not _is_local_url(frontend)):
         return f"{frontend}/trace"
 
-    return "https://livetrack.com/trace"
+    raise ValueError("A public frontend URL is required to generate QR codes")
 
 
 def build_qr_data(animal_uid: str) -> str:
@@ -41,7 +45,7 @@ def generate_qr_code(animal_uid: str, animal=None) -> tuple[str, str]:
     Generate a QR code image for an animal.
     Returns (qr_data_url, file_path).
     """
-    # The QR code encodes a deployed traceability URL, never localhost.
+    # Encode the frontend's public trace route.
     qr_data = build_qr_data(animal_uid)
 
     # Create QR code image

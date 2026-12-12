@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from app.models.animal import Animal
 from app.models.qr_code import QRCode
+from app.models.user import User
 from app.schemas.animal import AnimalCreate, AnimalUpdate
 from app.services.qr_service import generate_qr_code
 
@@ -19,15 +20,19 @@ def generate_animal_uid(species: str) -> str:
     return f"LV-{species_code}-{year}-{short_id}"
 
 
-def create_animal(db: Session, data: AnimalCreate, current_user_id: int) -> Animal:
+def create_animal(db: Session, data: AnimalCreate, current_user: User) -> Animal:
     """Register a new animal with auto-generated UID and QR code."""
+    owner_id = data.owner_id if data.owner_id is not None else current_user.id
+    if current_user.role.name != "admin" and owner_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to assign another owner")
+    if db.query(User).filter(User.id == owner_id).first() is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Owner not found")
+
     animal_uid = generate_animal_uid(data.species)
 
     # Ensure UID uniqueness (extremely unlikely collision)
     while db.query(Animal).filter(Animal.animal_uid == animal_uid).first():
         animal_uid = generate_animal_uid(data.species)
-
-    owner_id = data.owner_id or current_user_id
 
     animal = Animal(
         animal_uid=animal_uid,
@@ -40,7 +45,7 @@ def create_animal(db: Session, data: AnimalCreate, current_user_id: int) -> Anim
         growth_stage=data.growth_stage,
         status="active",
         owner_id=owner_id,
-        registered_by=current_user_id,
+        registered_by=current_user.id,
         notes=data.notes,
     )
     db.add(animal)

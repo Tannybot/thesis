@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { Beef, Filter, Pencil, Plus, QrCode, Search, Sprout, Trash2, TrendingUp, Weight } from 'lucide-react';
 import api from '@/lib/api';
@@ -12,12 +13,17 @@ function animalTitle(animal: Animal) {
   return animal.name || animal.animal_uid.split('-')[1] || animal.animal_uid;
 }
 
+function requestError(err: unknown, fallback: string): string {
+  return axios.isAxiosError<{ detail?: string }>(err) ? err.response?.data?.detail || fallback : fallback;
+}
+
 export default function AnimalsPage() {
   const { isAdmin } = useAuth();
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [species, setSpecies] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -27,15 +33,11 @@ export default function AnimalsPage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    loadAnimals();
-  }, [page, species, statusFilter]);
-
-  async function loadAnimals() {
+  const loadAnimals = useCallback(async () => {
     setLoading(true);
     try {
-      const params: any = { page, per_page: 20 };
-      if (search) params.search = search;
+      const params: { page: number; per_page: number; search?: string; species?: string; status?: string } = { page, per_page: 20 };
+      if (appliedSearch) params.search = appliedSearch;
       if (species) params.species = species;
       if (statusFilter) params.status = statusFilter;
       const res = await api.get('/animals/', { params });
@@ -43,15 +45,20 @@ export default function AnimalsPage() {
       setTotal(res.data.total);
     } catch (err) {
       console.error('Failed to load animals', err);
+      setError(requestError(err, 'Failed to load animals.'));
     } finally {
       setLoading(false);
     }
-  }
+  }, [page, appliedSearch, species, statusFilter]);
+
+  useEffect(() => {
+    void loadAnimals();
+  }, [loadAnimals]);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     setPage(1);
-    loadAnimals();
+    setAppliedSearch(search.trim());
   }
 
   function getStatusBadge(status: string) {
@@ -76,8 +83,8 @@ export default function AnimalsPage() {
       setAnimals((current) => current.filter((item) => item.id !== animal.id));
       setTotal((current) => Math.max(0, current - 1));
       setNotice('Animal deleted successfully.');
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to delete animal.');
+    } catch (err: unknown) {
+      setError(requestError(err, 'Failed to delete animal.'));
     } finally {
       setDeletingId(null);
     }
@@ -183,18 +190,17 @@ export default function AnimalsPage() {
                 id={`animal-card-${animal.id}`}
               >
                 <Link to={`/animals/${animal.id}`} className="animal-card-link">
-                  <span className={`${getStatusBadge(animal.status)} absolute top-4 right-4 z-10`}>
-                    {animal.status}
-                  </span>
-
                   <div className="animal-card-top">
-                    <div className="animal-icon">
-                      <Beef size={28} />
-                    </div>
-                    <div className="animal-card-identity">
-                      <h3 className="animal-card-title">{animalTitle(animal)}</h3>
-                      <p className="animal-card-uid">#{animal.animal_uid}</p>
-                      <p className="animal-card-species">{animal.species}</p>
+                    <span className={getStatusBadge(animal.status)}>{animal.status}</span>
+                    <div className="animal-card-heading">
+                      <div className="animal-icon">
+                        <Beef size={28} />
+                      </div>
+                      <div className="animal-card-identity">
+                        <h3 className="animal-card-title">{animalTitle(animal)}</h3>
+                        <p className="animal-card-uid">#{animal.animal_uid}</p>
+                        <p className="animal-card-species">{animal.species}</p>
+                      </div>
                     </div>
                   </div>
 
@@ -301,8 +307,8 @@ function RenameAnimalModal({
     try {
       const res = await api.put(`/animals/${animal.id}`, { name: cleanName });
       onRenamed(res.data);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to rename animal.');
+    } catch (err: unknown) {
+      setError(requestError(err, 'Failed to rename animal.'));
     } finally {
       setSubmitting(false);
     }
@@ -367,8 +373,8 @@ function CreateAnimalModal({ onClose, onCreated }: { onClose: () => void; onCrea
         date_of_birth: formData.date_of_birth || null,
       });
       onCreated();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to create animal');
+    } catch (err: unknown) {
+      setError(requestError(err, 'Failed to create animal'));
     } finally {
       setSubmitting(false);
     }
