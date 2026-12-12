@@ -45,6 +45,13 @@ def ensure_security_columns() -> None:
             statements.append("ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMP WITH TIME ZONE")
         else:
             statements.append("ALTER TABLE users ADD COLUMN locked_until DATETIME")
+    if "reset_token_hash" not in columns:
+        statements.append("ALTER TABLE users ADD COLUMN reset_token_hash VARCHAR(64)")
+    if "reset_token_expires_at" not in columns:
+        if dialect == "postgresql":
+            statements.append("ALTER TABLE users ADD COLUMN reset_token_expires_at TIMESTAMP WITH TIME ZONE")
+        else:
+            statements.append("ALTER TABLE users ADD COLUMN reset_token_expires_at DATETIME")
 
     if not statements:
         return

@@ -431,6 +431,31 @@ button { cursor: pointer; }
 .auth-hero { background: var(--bg-2); border-right: 1px solid var(--line); }
 .auth-hero::before, .login-screen .auth-hero::before,
 .login-field-map, .login-signal-card { display: none; }
+.login-screen .auth-hero { overflow: hidden; }
+.login-screen .login-farm-collage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  background: var(--bg-2);
+}
+.login-farm-collage img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.login-farm-collage img:first-child { grid-row: span 2; }
+.login-screen .auth-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 17, 11, .76), rgba(4, 17, 11, .12) 34%, rgba(4, 17, 11, .2) 53%, rgba(4, 17, 11, .94)),
+    linear-gradient(90deg, rgba(4, 17, 11, .3), transparent 70%);
+}
+.login-screen .auth-hero .brand-title,
+.login-screen .auth-hero .hero-title { color: #f4fff7; }
+.login-screen .auth-hero .hero-copy { color: #d3e7da; }
 .auth-panel, .login-screen .auth-panel { background: var(--bg); border: 0; box-shadow: none; backdrop-filter: none; }
 .login-screen .auth-panel::before { display: none; }
 .auth-card, .login-screen .auth-card {

@@ -68,6 +68,8 @@ def _path_group(path: str) -> str:
         return "auth-login"
     if path.startswith("/api/auth/register"):
         return "auth-register"
+    if path.startswith("/api/auth/password-reset"):
+        return "auth-password-reset"
     if path.startswith("/api/qr-codes") or path.startswith("/api/trace"):
         return "qr"
     if path.startswith("/api/dashboard"):
@@ -109,12 +111,12 @@ def _rules_for_request(request: Request, ip: str) -> list[RateLimitRule]:
                 key=lambda _request, client_ip: f"login:h:{client_ip}",
             ),
         ])
-    elif group == "auth-register":
+    elif group in {"auth-register", "auth-password-reset"}:
         rules.append(RateLimitRule(
-            name="auth-register",
+            name=group,
             limit=settings.AUTH_RATE_LIMIT_PER_MINUTE,
             window_seconds=60,
-            key=lambda _request, client_ip: f"register:{client_ip}",
+            key=lambda _request, client_ip: f"{group}:{client_ip}",
         ))
     elif group in {"qr", "dashboard"}:
         rules.append(RateLimitRule(

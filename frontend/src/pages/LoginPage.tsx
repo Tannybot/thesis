@@ -4,6 +4,12 @@ import { AxiosError } from 'axios';
 import { Eye, EyeOff, LogIn, Target } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import AppLogo from '@/components/ui/AppLogo';
+import api from '@/lib/api';
+import cowsPhoto from '@/assets/login-farm/cows.webp';
+import sheepPhoto from '@/assets/login-farm/sheep.webp';
+import horsePhoto from '@/assets/login-farm/horse.webp';
+import goatsPhoto from '@/assets/login-farm/goats.webp';
+import chickensPhoto from '@/assets/login-farm/chickens.webp';
 
 function getErrorMessage(error: unknown) {
   if (error instanceof AxiosError) {
@@ -17,6 +23,83 @@ function getErrorMessage(error: unknown) {
   return 'Login failed. Please try again.';
 }
 
+function PasswordRecovery({ token }: { token: string | null }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError('');
+    if (token && password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      if (token) {
+        await api.post('/auth/password-reset/confirm', { token, password, confirm_password: confirmPassword });
+        setNotice('Password updated. You can now sign in.');
+      } else {
+        const response = await api.post<{ message: string }>('/auth/password-reset/request', { email: email.trim() });
+        setNotice(response.data.message);
+      }
+    } catch (err) {
+      if (err instanceof AxiosError && typeof err.response?.data?.detail === 'string') {
+        setError(err.response.data.detail);
+      } else {
+        setError('Unable to reset your password. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="login-form-intro">
+        <h2 className="auth-form-title">{token ? 'Choose a new password' : 'Reset your password'}</h2>
+        <p className="text-sm mt-2" style={{ color: 'var(--muted)' }}>
+          {token ? 'Enter a new password for your account.' : 'Enter your account email and we will send you a reset link.'}
+        </p>
+      </div>
+      {error && <p role="alert" className="mb-5 text-sm" style={{ color: 'var(--rose)' }}>{error}</p>}
+      {notice ? (
+        <p role="status" className="text-sm" style={{ color: 'var(--text)' }}>{notice}</p>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {token ? (
+            <>
+              <div>
+                <label className="input-label" htmlFor="reset-password">New password</label>
+                <input id="reset-password" type="password" className="input-field" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} autoComplete="new-password" required />
+              </div>
+              <div>
+                <label className="input-label" htmlFor="reset-confirm-password">Confirm new password</label>
+                <input id="reset-confirm-password" type="password" className="input-field" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} autoComplete="new-password" required />
+              </div>
+            </>
+          ) : (
+            <div>
+              <label className="input-label" htmlFor="reset-email">Email</label>
+              <input id="reset-email" type="email" className="input-field" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required />
+            </div>
+          )}
+          <button type="submit" className="btn btn-primary w-full" disabled={isSubmitting}>
+            {isSubmitting ? <div className="spinner w-5 h-5 border-2 border-black/20 border-t-black" /> : token ? 'Reset password' : 'Send reset link'}
+          </button>
+        </form>
+      )}
+      <div className="mt-6 text-center">
+        <Link to="/login" className="text-sm font-bold" style={{ color: 'var(--cyan)' }}>Back to sign in</Link>
+      </div>
+    </>
+  );
+}
+
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,6 +110,8 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const resetToken = new URLSearchParams(location.search).get('reset');
+  const isRecovering = Boolean(resetToken) || new URLSearchParams(location.search).has('forgot');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,6 +132,13 @@ export default function LoginPage() {
   return (
     <div className="auth-screen login-screen">
       <section className="auth-hero">
+        <div className="login-farm-collage" aria-hidden="true">
+          <img src={cowsPhoto} alt="" />
+          <img src={sheepPhoto} alt="" />
+          <img src={horsePhoto} alt="" />
+          <img src={goatsPhoto} alt="" />
+          <img src={chickensPhoto} alt="" />
+        </div>
         <div className="flex items-center gap-3">
           <div className="brand-mark"><AppLogo /></div>
           <div>
@@ -66,6 +158,7 @@ export default function LoginPage() {
             <h1 className="auth-logo-title">HerdScan</h1>
           </div>
 
+          {isRecovering ? <PasswordRecovery key={location.search} token={resetToken} /> : <>
           <div className="login-form-intro">
             <h2 className="auth-form-title">Sign in</h2>
           </div>
@@ -121,7 +214,7 @@ export default function LoginPage() {
                 <input type="checkbox" className="w-4 h-4 rounded" style={{ accentColor: 'var(--emerald)' }} checked={remember} onChange={(event) => setRemember(event.target.checked)} />
                 <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>Remember me</span>
               </label>
-              <span className="text-sm" style={{ color: 'var(--muted)' }}>Password help: contact your administrator</span>
+              <Link to="/login?forgot=1" className="text-sm font-semibold" style={{ color: 'var(--cyan)' }}>Forgot password?</Link>
             </div>
 
             <button type="submit" className="btn btn-primary w-full" disabled={isSubmitting} id="login-submit">
@@ -133,6 +226,7 @@ export default function LoginPage() {
             <span className="text-sm" style={{ color: 'var(--muted)' }}>Need a user account? </span>
             <Link to="/register" className="text-sm font-bold" style={{ color: 'var(--cyan)' }}>Create one</Link>
           </div>
+          </>}
         </div>
       </section>
     </div>
