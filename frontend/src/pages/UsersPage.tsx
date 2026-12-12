@@ -1,10 +1,10 @@
-/* User Management Page (Admin Only) — Futuristic neon theme */
 import { useEffect, useState } from 'react';
 import { Users, Shield, UserCheck, UserX } from 'lucide-react';
 import api from '@/lib/api';
 import type { User } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { Navigate } from 'react-router-dom';
+import PageSkeleton from '@/components/ui/PageSkeleton';
 
 export default function UsersPage() {
   const { isAdmin } = useAuth();
@@ -43,7 +43,7 @@ export default function UsersPage() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20"><div className="spinner" /></div>
+        <PageSkeleton />
       ) : (
         <div className="glass-card table-wrapper min-w-0">
           <table className="data-table">
@@ -53,21 +53,21 @@ export default function UsersPage() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td className="font-medium text-white/85">{u.full_name}</td>
-                  <td style={{ color: 'rgba(52, 211, 153, 0.5)' }}>{u.email}</td>
-                  <td>
+                  <td data-label="Name" className="font-medium text-white/85">{u.full_name}</td>
+                  <td data-label="Email" style={{ color: 'var(--muted)' }}>{u.email}</td>
+                  <td data-label="Role">
                     <span className={`badge ${u.role_name === 'admin' ? 'badge-warning' : 'badge-active'}`}>
                       {u.role_name === 'admin' && <Shield size={12} />}
                       {u.role_name}
                     </span>
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <span className={`badge ${u.is_active ? 'badge-active' : 'badge-deceased'}`}>
                       {u.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
-                  <td className="text-sm" style={{ color: 'rgba(52, 211, 153, 0.4)' }}>{new Date(u.created_at).toLocaleDateString()}</td>
-                  <td>
+                  <td data-label="Joined" className="text-sm" style={{ color: 'var(--muted)' }}>{new Date(u.created_at).toLocaleDateString()}</td>
+                  <td data-label="Actions">
                     <button
                       onClick={() => toggleUser(u.id, u.is_active)}
                       className={`btn btn-sm ${u.is_active ? 'btn-danger' : 'btn-primary'}`}

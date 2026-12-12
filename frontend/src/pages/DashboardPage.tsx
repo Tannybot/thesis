@@ -35,16 +35,17 @@ import CollapsibleText from '@/components/ui/CollapsibleText';
 import { Card, SectionTitle } from '@/components/ui/Card';
 import MetricCard from '@/components/ui/MetricCard';
 import PageHeader from '@/components/ui/PageHeader';
+import PageSkeleton from '@/components/ui/PageSkeleton';
 
-const COLORS = ['#22c55e', '#84cc16', '#14b8a6', '#facc15', '#4ade80', '#a3e635'];
+const COLORS = ['#08784d', '#579a71', '#3468a0', '#b17a21', '#60ad87', '#83b699'];
 
 const tooltipStyle = {
-  background: 'rgba(7, 17, 14, 0.96)',
-  border: '1px solid rgba(255, 255, 255, 0.08)',
-  borderRadius: '14px',
-  color: '#f4fbf7',
+  background: 'var(--panel)',
+  border: '1px solid var(--line)',
+  borderRadius: '9px',
+  color: 'var(--text)',
   padding: '12px 14px',
-  boxShadow: '0 14px 38px rgba(0, 0, 0, 0.24)',
+  boxShadow: 'var(--shadow)',
 };
 
 export default function DashboardPage() {
@@ -54,6 +55,7 @@ export default function DashboardPage() {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   useEffect(() => {
     loadDashboard();
@@ -78,7 +80,7 @@ export default function DashboardPage() {
   }
 
   if (loading) {
-    return <div className="flex items-center justify-center py-24"><div className="spinner" /></div>;
+    return <PageSkeleton variant="dashboard" />;
   }
 
   if (!stats) return <div className="empty-state glass-card" role="alert">{error}</div>;
@@ -103,15 +105,15 @@ export default function DashboardPage() {
     { label: 'Trace Movements', to: '/supply-chain', icon: ClipboardList },
   ];
   const statCards = isAdmin ? [
-    { label: 'Total Animals', value: stats.total_animals, icon: PawPrint, tone: '#22c55e', visual: 'livestock' as const },
-    { label: 'Verified Animals', value: stats.active_animals, icon: ShieldCheck, tone: '#84cc16', visual: 'verified' as const },
-    { label: 'Pending Records', value: pendingRecords, icon: AlertTriangle, tone: '#fbbf24', visual: 'records' as const },
-    { label: 'Recent Activity', value: activities.length, icon: Activity, tone: '#14b8a6', visual: 'activity' as const },
+    { label: 'Total Animals', value: stats.total_animals, icon: PawPrint, tone: 'var(--emerald)', visual: 'livestock' as const },
+    { label: 'Verified Animals', value: stats.active_animals, icon: ShieldCheck, tone: 'var(--emerald)', visual: 'verified' as const },
+    { label: 'Pending Records', value: pendingRecords, icon: AlertTriangle, tone: 'var(--amber)', visual: 'records' as const },
+    { label: 'Recent Activity', value: activities.length, icon: Activity, tone: 'var(--indigo)', visual: 'activity' as const },
   ] : [
-    { label: 'My Animals', value: stats.total_animals, icon: PawPrint, tone: '#22c55e', visual: 'livestock' as const },
-    { label: 'Active Livestock', value: stats.active_animals, icon: Activity, tone: '#84cc16', visual: 'verified' as const },
-    { label: 'Health Alerts', value: stats.health_alerts, icon: AlertTriangle, tone: '#fbbf24', visual: 'records' as const },
-    { label: 'Due Vaccinations', value: stats.upcoming_vaccinations, icon: Syringe, tone: '#fb7185', visual: 'activity' as const },
+    { label: 'My Animals', value: stats.total_animals, icon: PawPrint, tone: 'var(--emerald)', visual: 'livestock' as const },
+    { label: 'Active Livestock', value: stats.active_animals, icon: Activity, tone: 'var(--emerald)', visual: 'verified' as const },
+    { label: 'Health Alerts', value: stats.health_alerts, icon: AlertTriangle, tone: 'var(--amber)', visual: 'records' as const },
+    { label: 'Due Vaccinations', value: stats.upcoming_vaccinations, icon: Syringe, tone: 'var(--rose)', visual: 'activity' as const },
   ];
 
   return (
@@ -161,13 +163,11 @@ export default function DashboardPage() {
                     outerRadius={100}
                     innerRadius={58}
                     paddingAngle={5}
-                    isAnimationActive
-                    animationDuration={850}
+                    isAnimationActive={!reduceMotion}
+                    animationDuration={260}
                     animationEasing="ease-out"
-                    label={(props) => `${props.name} (${props.value})`}
-                    labelLine={false}
-                    stroke="rgba(7, 17, 14, 0.72)"
-                    strokeWidth={3}
+                    stroke="var(--panel)"
+                    strokeWidth={2}
                   >
                     {stats.species_breakdown.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                   </Pie>
@@ -187,15 +187,15 @@ export default function DashboardPage() {
                 <BarChart data={stats.growth_stage_breakdown} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
                   <defs>
                     <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#a3e635" stopOpacity={1} />
-                      <stop offset="100%" stopColor="#22c55e" stopOpacity={0.62} />
+                      <stop offset="0%" stopColor="var(--emerald)" stopOpacity={1} />
+                      <stop offset="100%" stopColor="var(--emerald)" stopOpacity={0.75} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(198, 255, 227, 0.055)" />
-                  <XAxis dataKey="stage" tick={{ fill: '#9ab7ad', fontSize: 12 }} axisLine={{ stroke: 'rgba(198, 255, 227, 0.08)' }} tickLine={false} tickMargin={12} />
-                  <YAxis tick={{ fill: '#9ab7ad', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
-                  <Tooltip cursor={{ fill: 'rgba(52, 211, 153, 0.06)' }} contentStyle={tooltipStyle} />
-                  <Bar dataKey="count" fill="url(#barGradient)" radius={[10, 10, 0, 0]} maxBarSize={64} isAnimationActive animationDuration={850} animationEasing="ease-out" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
+                  <XAxis dataKey="stage" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={{ stroke: 'var(--line)' }} tickLine={false} tickMargin={12} />
+                  <YAxis tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
+                  <Tooltip cursor={{ fill: 'var(--accent-soft)' }} contentStyle={tooltipStyle} />
+                  <Bar dataKey="count" fill="url(#barGradient)" radius={[6, 6, 0, 0]} maxBarSize={64} isAnimationActive={!reduceMotion} animationDuration={260} animationEasing="ease-out" />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -338,15 +338,15 @@ export default function DashboardPage() {
               <AreaChart data={healthData.monthly_records} margin={{ top: 8, right: 10, left: -22, bottom: 0 }}>
                 <defs>
                   <linearGradient id="healthGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#22c55e" stopOpacity={0.34} />
-                    <stop offset="95%" stopColor="#14532d" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--emerald)" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="var(--emerald)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(198, 255, 227, 0.055)" />
-                <XAxis dataKey="month" tick={{ fill: '#9ab7ad', fontSize: 12 }} axisLine={{ stroke: 'rgba(198, 255, 227, 0.08)' }} tickLine={false} tickMargin={12} />
-                <YAxis tick={{ fill: '#9ab7ad', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
+                <XAxis dataKey="month" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={{ stroke: 'var(--line)' }} tickLine={false} tickMargin={12} />
+                <YAxis tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Area type="monotone" dataKey="count" stroke="#22c55e" fill="url(#healthGradient)" strokeWidth={3} isAnimationActive animationDuration={900} animationEasing="ease-out" />
+                <Area type="monotone" dataKey="count" stroke="var(--emerald)" fill="url(#healthGradient)" strokeWidth={2} isAnimationActive={!reduceMotion} animationDuration={260} animationEasing="ease-out" />
               </AreaChart>
             </ResponsiveContainer>
           ) : (

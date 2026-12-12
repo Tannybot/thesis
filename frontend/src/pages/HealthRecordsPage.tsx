@@ -1,9 +1,10 @@
-/* Health Records Page — Futuristic neon theme */
 import { useEffect, useState } from 'react';
 import { Heart, Plus } from 'lucide-react';
 import api from '@/lib/api';
 import type { HealthRecord, Animal } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
+import PageSkeleton from '@/components/ui/PageSkeleton';
+import Dialog from '@/components/ui/Dialog';
 
 export default function HealthRecordsPage() {
   const [records, setRecords] = useState<HealthRecord[]>([]);
@@ -42,7 +43,7 @@ export default function HealthRecordsPage() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20"><div className="spinner" /></div>
+        <PageSkeleton />
       ) : (
         <div className="glass-card table-wrapper min-w-0">
           <table className="data-table">
@@ -51,16 +52,16 @@ export default function HealthRecordsPage() {
             </thead>
             <tbody>
               {records.length === 0 ? (
-                <tr><td colSpan={7} className="text-center py-8" style={{ color: 'rgba(52, 211, 153, 0.4)' }}>No health records found</td></tr>
+                <tr><td colSpan={7} className="text-center py-8" style={{ color: 'var(--muted)' }}>No health records found</td></tr>
               ) : records.map((r) => (
                 <tr key={r.id}>
-                  <td className="whitespace-nowrap">{r.record_date}</td>
-                  <td className="font-mono text-sm" style={{ color: '#22d3ee' }}>{r.animal_uid}</td>
-                  <td className="capitalize">{r.record_type}</td>
-                  <td className="max-w-[320px]"><CollapsibleText text={r.description} collapsedLength={88} /></td>
-                  <td>{r.severity && <span className={`badge badge-${r.severity}`}>{r.severity}</span>}</td>
-                  <td>{r.diagnosis || '—'}</td>
-                  <td>{r.recorder_name}</td>
+                  <td data-label="Date" className="whitespace-nowrap">{r.record_date}</td>
+                  <td data-label="Animal" className="font-mono text-sm" style={{ color: 'var(--emerald)' }}>{r.animal_uid}</td>
+                  <td data-label="Type" className="capitalize">{r.record_type}</td>
+                  <td data-label="Description" className="max-w-[320px]"><CollapsibleText text={r.description} collapsedLength={88} /></td>
+                  <td data-label="Severity">{r.severity && <span className={`badge badge-${r.severity}`}>{r.severity}</span>}</td>
+                  <td data-label="Diagnosis">{r.diagnosis || '—'}</td>
+                  <td data-label="Recorded by">{r.recorder_name}</td>
                 </tr>
               ))}
             </tbody>
@@ -94,11 +95,10 @@ function AddHealthRecordModal({ animals, onClose, onCreated }: { animals: Animal
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+    <Dialog label="Add Health Record" onClose={onClose}>
         <div className="modal-header">
           <h2 className="text-lg font-semibold text-white/90">Add Health Record</h2>
-          <button onClick={onClose} className="btn btn-ghost btn-sm">✕</button>
+          <button onClick={onClose} className="btn btn-ghost btn-sm" aria-label="Close dialog">✕</button>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body space-y-4">
@@ -133,7 +133,6 @@ function AddHealthRecordModal({ animals, onClose, onCreated }: { animals: Animal
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }

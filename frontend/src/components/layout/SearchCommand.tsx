@@ -79,7 +79,7 @@ export default function SearchCommand() {
       <input
         ref={inputRef}
         type="text"
-        placeholder="Search animals, records, users..."
+        placeholder="Search records..."
         className="input-field search-command-input"
         id="global-search"
         value={query}

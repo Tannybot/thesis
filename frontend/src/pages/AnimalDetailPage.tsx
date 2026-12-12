@@ -1,4 +1,3 @@
-/* Animal Detail Page — Futuristic neon profile with QR code, health, treatments, timeline */
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
@@ -8,6 +7,7 @@ import {
 import api from '@/lib/api';
 import type { AnimalDetail, HealthRecord, Treatment, Vaccination, Movement, TimelineEvent } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
+import PageSkeleton from '@/components/ui/PageSkeleton';
 
 export default function AnimalDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -106,7 +106,7 @@ export default function AnimalDetailPage() {
   }
 
   if (loading) {
-    return <div className="flex justify-center py-12"><div className="spinner" /></div>;
+    return <PageSkeleton variant="cards" />;
   }
 
   if (!animal) {
@@ -129,10 +129,7 @@ export default function AnimalDetailPage() {
       {/* Breadcrumb */}
       <Link
         to="/animals"
-        className="inline-flex items-center gap-2 text-sm transition-colors"
-        style={{ color: 'rgba(52, 211, 153, 0.5)' }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = '#34d399')}
-        onMouseLeave={(e) => (e.currentTarget.style.color = 'rgba(52, 211, 153, 0.5)')}
+        className="animal-detail-back inline-flex items-center gap-2 text-sm"
       >
         <ArrowLeft size={16} /> Back to Animals
       </Link>
@@ -232,12 +229,12 @@ export default function AnimalDetailPage() {
           <div className="flex flex-col xl:flex-row gap-6">
             {/* Details Section */}
             <div className="glass-card flex-1">
-                <h3 className="text-xl font-bold text-white tracking-wider mb-8 flex items-center gap-3">
-                  <QrCode className="text-[#34d399]" size={24} /> 
+                <h3 className="detail-section-title">
+                  <QrCode size={20} />
                   Identity & Details
                 </h3>
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6 xl:gap-x-10">
+                <div className="animal-identity-grid">
                   {[
                     ['Unique ID', animal.animal_uid],
                     ['System Name', animal.name || 'N/A'],
@@ -251,17 +248,17 @@ export default function AnimalDetailPage() {
                     ['Current Owner', animal.owner_name],
                     ['Date Registered', new Date(animal.created_at).toLocaleDateString()],
                   ].map(([label, value]) => (
-                    <div key={label} className="flex flex-col">
-                      <span className="font-bold text-gray-500 uppercase" style={{ fontSize: '11px', letterSpacing: '0.08em', marginBottom: '6px' }}>{label}</span>
-                      <span className="capitalize tracking-wide text-gray-100" style={{ fontSize: '15px', fontWeight: 500 }}>{value}</span>
+                    <div key={label} className="animal-identity-field">
+                      <span className="animal-identity-label">{label}</span>
+                      <span className="animal-identity-value">{value}</span>
                     </div>
                   ))}
                 </div>
                 
                 {animal.notes && (
-                  <div className="mt-8 pt-6 border-t border-white/5">
-                    <span className="text-xs font-bold tracking-[0.15em] text-gray-500 uppercase block mb-3">Additional Notes</span>
-                    <p className="text-sm text-gray-300 leading-relaxed bg-white/5 p-5 rounded-xl border border-white/5 tracking-wide">
+                  <div className="animal-detail-notes">
+                    <span className="animal-identity-label">Additional Notes</span>
+                    <p>
                       <CollapsibleText text={animal.notes} collapsedLength={180} />
                     </p>
                   </div>
@@ -269,23 +266,21 @@ export default function AnimalDetailPage() {
             </div>
 
             {/* Summary Section */}
-            <div className="glass-card w-full xl:w-[360px] 2xl:w-[420px] shrink-0" style={{ padding: '24px' }}>
-              <h3 className="text-xl font-bold text-white tracking-wider mb-8 flex items-center gap-3">
-                <Activity className="text-[#22d3ee]" size={24} />
+            <div className="glass-card animal-summary-card">
+              <h3 className="detail-section-title">
+                <Activity size={20} />
                 Activity Summary
               </h3>
-              <div className="flex flex-col gap-2">
+              <div className="animal-summary-list">
                 {[
-                  { label: 'Health Records', count: animal.health_records_count, color: '#fbbf24', bg: 'rgba(251,191,36,0.15)', border: 'rgba(251,191,36,0.3)' },
-                  { label: 'Treatments', count: animal.treatments_count, color: '#34d399', bg: 'rgba(52,211,153,0.15)', border: 'rgba(52,211,153,0.3)' },
-                  { label: 'Vaccinations', count: animal.vaccinations_count, color: '#10b981', bg: 'rgba(16,185,129,0.15)', border: 'rgba(16,185,129,0.3)' },
-                  { label: 'Movements', count: animal.movements_count, color: '#22d3ee', bg: 'rgba(34,211,238,0.15)', border: 'rgba(34,211,238,0.3)' },
+                  { label: 'Health Records', count: animal.health_records_count },
+                  { label: 'Treatments', count: animal.treatments_count },
+                  { label: 'Vaccinations', count: animal.vaccinations_count },
+                  { label: 'Movements', count: animal.movements_count },
                 ].map((item) => (
-                  <div key={item.label} className="flex items-center justify-between bg-white/5 border border-white/5 transition-colors hover:bg-white/10 group cursor-default" style={{ padding: '14px 16px', borderRadius: '12px', minHeight: '52px' }}>
-                    <span className="text-[15px] font-semibold tracking-wide text-gray-300 group-hover:text-white transition-colors">{item.label}</span>
-                    <div className="flex items-center justify-center" style={{ minWidth: '32px', height: '32px', borderRadius: '8px', background: item.bg, border: `1px solid ${item.border}` }}>
-                       <span style={{ color: item.color, fontSize: '14px', fontWeight: 500 }}>{item.count}</span>
-                    </div>
+                  <div key={item.label} className="animal-summary-row">
+                    <span>{item.label}</span>
+                    <strong>{item.count}</strong>
                   </div>
                 ))}
               </div>
@@ -301,15 +296,15 @@ export default function AnimalDetailPage() {
               </thead>
               <tbody>
                 {healthRecords.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center py-8" style={{ color: 'rgba(52, 211, 153, 0.4)' }}>No health records</td></tr>
+                  <tr><td colSpan={6} className="text-center py-8" style={{ color: 'var(--muted)' }}>No health records</td></tr>
                 ) : healthRecords.map((r) => (
                   <tr key={r.id}>
-                    <td className="whitespace-nowrap">{r.record_date}</td>
-                    <td className="capitalize">{r.record_type}</td>
-                    <td className="max-w-[340px]"><CollapsibleText text={r.description} collapsedLength={90} /></td>
-                    <td>{r.severity && <span className={`badge badge-${r.severity}`}>{r.severity}</span>}</td>
-                    <td>{r.diagnosis || '—'}</td>
-                    <td>{r.recorder_name}</td>
+                    <td data-label="Date" className="whitespace-nowrap">{r.record_date}</td>
+                    <td data-label="Type" className="capitalize">{r.record_type}</td>
+                    <td data-label="Description" className="max-w-[340px]"><CollapsibleText text={r.description} collapsedLength={90} /></td>
+                    <td data-label="Severity">{r.severity && <span className={`badge badge-${r.severity}`}>{r.severity}</span>}</td>
+                    <td data-label="Diagnosis">{r.diagnosis || '—'}</td>
+                    <td data-label="Recorded by">{r.recorder_name}</td>
                   </tr>
                 ))}
               </tbody>
@@ -325,15 +320,15 @@ export default function AnimalDetailPage() {
               </thead>
               <tbody>
                 {treatments.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center py-8" style={{ color: 'rgba(52, 211, 153, 0.4)' }}>No treatments</td></tr>
+                  <tr><td colSpan={6} className="text-center py-8" style={{ color: 'var(--muted)' }}>No treatments</td></tr>
                 ) : treatments.map((t) => (
                   <tr key={t.id}>
-                    <td className="whitespace-nowrap">{t.treatment_date}</td>
-                    <td className="capitalize">{t.treatment_type}</td>
-                    <td>{t.medication || '—'}</td>
-                    <td>{t.dosage || '—'}</td>
-                    <td>{t.administered_by || '—'}</td>
-                    <td>{t.next_treatment_date || '—'}</td>
+                    <td data-label="Date" className="whitespace-nowrap">{t.treatment_date}</td>
+                    <td data-label="Type" className="capitalize">{t.treatment_type}</td>
+                    <td data-label="Medication">{t.medication || '—'}</td>
+                    <td data-label="Dosage">{t.dosage || '—'}</td>
+                    <td data-label="Administered by">{t.administered_by || '—'}</td>
+                    <td data-label="Next date">{t.next_treatment_date || '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -349,14 +344,14 @@ export default function AnimalDetailPage() {
               </thead>
               <tbody>
                 {vaccinations.length === 0 ? (
-                  <tr><td colSpan={5} className="text-center py-8" style={{ color: 'rgba(52, 211, 153, 0.4)' }}>No vaccinations</td></tr>
+                  <tr><td colSpan={5} className="text-center py-8" style={{ color: 'var(--muted)' }}>No vaccinations</td></tr>
                 ) : vaccinations.map((v) => (
                   <tr key={v.id}>
-                    <td className="whitespace-nowrap">{v.vaccination_date}</td>
-                    <td>{v.vaccine_name}</td>
-                    <td className="font-mono text-sm">{v.batch_number || '—'}</td>
-                    <td>{v.administered_by || '—'}</td>
-                    <td>{v.next_due_date || '—'}</td>
+                    <td data-label="Date" className="whitespace-nowrap">{v.vaccination_date}</td>
+                    <td data-label="Vaccine">{v.vaccine_name}</td>
+                    <td data-label="Batch #" className="font-mono text-sm">{v.batch_number || '—'}</td>
+                    <td data-label="Administered by">{v.administered_by || '—'}</td>
+                    <td data-label="Next due">{v.next_due_date || '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -372,16 +367,16 @@ export default function AnimalDetailPage() {
               </thead>
               <tbody>
                 {movements.length === 0 ? (
-                  <tr><td colSpan={7} className="text-center py-8" style={{ color: 'rgba(52, 211, 153, 0.4)' }}>No movements recorded</td></tr>
+                  <tr><td colSpan={7} className="text-center py-8" style={{ color: 'var(--muted)' }}>No movements recorded</td></tr>
                 ) : movements.map((m) => (
                   <tr key={m.id}>
-                    <td className="whitespace-nowrap">{new Date(m.departure_date).toLocaleDateString()}</td>
-                    <td className="capitalize">{m.movement_type}</td>
-                    <td>{m.from_location}</td>
-                    <td>{m.to_location}</td>
-                    <td>{m.handler || '—'}</td>
-                    <td className="capitalize">{m.transport_method || '—'}</td>
-                    <td>{m.purpose || '—'}</td>
+                    <td data-label="Date" className="whitespace-nowrap">{new Date(m.departure_date).toLocaleDateString()}</td>
+                    <td data-label="Type" className="capitalize">{m.movement_type}</td>
+                    <td data-label="From">{m.from_location}</td>
+                    <td data-label="To">{m.to_location}</td>
+                    <td data-label="Handler">{m.handler || '—'}</td>
+                    <td data-label="Transport" className="capitalize">{m.transport_method || '—'}</td>
+                    <td data-label="Purpose">{m.purpose || '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -411,12 +406,12 @@ export default function AnimalDetailPage() {
                       <div className={`timeline-dot ${typeColors[event.event_type] || ''}`} />
                       <div>
                         <div className="flex items-center gap-3 mb-1">
-                          <span className="text-base font-bold text-white/90">{event.title}</span>
-                          <span className="text-xs px-2 py-0.5 rounded border border-white/10 bg-white/5" style={{ color: 'rgba(110, 231, 183, 0.7)' }}>
+                          <span className="timeline-title">{event.title}</span>
+                          <span className="timeline-date">
                             {new Date(event.date).toLocaleDateString()}
                           </span>
                         </div>
-                        <p className="text-[15px] font-medium leading-relaxed" style={{ color: 'rgba(52, 211, 153, 0.6)' }}>
+                        <p className="timeline-description">
                           <CollapsibleText text={event.description} collapsedLength={140} />
                         </p>
                       </div>

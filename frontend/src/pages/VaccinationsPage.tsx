@@ -1,8 +1,9 @@
-/* Vaccinations Page — Futuristic neon theme */
 import { useEffect, useState } from 'react';
 import { Syringe, Plus } from 'lucide-react';
 import api from '@/lib/api';
 import type { Vaccination, Animal } from '@/types';
+import PageSkeleton from '@/components/ui/PageSkeleton';
+import Dialog from '@/components/ui/Dialog';
 
 export default function VaccinationsPage() {
   const [vaccinations, setVaccinations] = useState<Vaccination[]>([]);
@@ -41,7 +42,7 @@ export default function VaccinationsPage() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20"><div className="spinner" /></div>
+        <PageSkeleton />
       ) : (
         <div className="glass-card table-wrapper min-w-0">
           <table className="data-table">
@@ -50,15 +51,15 @@ export default function VaccinationsPage() {
             </thead>
             <tbody>
               {vaccinations.length === 0 ? (
-                <tr><td colSpan={6} className="text-center py-8" style={{ color: 'rgba(52, 211, 153, 0.4)' }}>No vaccinations found</td></tr>
+                <tr><td colSpan={6} className="text-center py-8" style={{ color: 'var(--muted)' }}>No vaccinations found</td></tr>
               ) : vaccinations.map((v) => (
                 <tr key={v.id}>
-                  <td className="whitespace-nowrap">{v.vaccination_date}</td>
-                  <td className="font-mono text-sm" style={{ color: '#22d3ee' }}>{v.animal_uid}</td>
-                  <td>{v.vaccine_name}</td>
-                  <td className="font-mono text-sm">{v.batch_number || '—'}</td>
-                  <td>{v.administered_by || '—'}</td>
-                  <td>{v.next_due_date ? <span className="badge badge-warning">{v.next_due_date}</span> : '—'}</td>
+                  <td data-label="Date" className="whitespace-nowrap">{v.vaccination_date}</td>
+                  <td data-label="Animal" className="font-mono text-sm" style={{ color: 'var(--emerald)' }}>{v.animal_uid}</td>
+                  <td data-label="Vaccine">{v.vaccine_name}</td>
+                  <td data-label="Batch #" className="font-mono text-sm">{v.batch_number || '—'}</td>
+                  <td data-label="By">{v.administered_by || '—'}</td>
+                  <td data-label="Next due">{v.next_due_date ? <span className="badge badge-warning">{v.next_due_date}</span> : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -94,11 +95,10 @@ function AddVaccinationModal({ animals, onClose, onCreated }: { animals: Animal[
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+    <Dialog label="Add Vaccination" onClose={onClose}>
         <div className="modal-header">
           <h2 className="text-lg font-semibold text-white/90">Log Vaccination</h2>
-          <button onClick={onClose} className="btn btn-ghost btn-sm">✕</button>
+          <button onClick={onClose} className="btn btn-ghost btn-sm" aria-label="Close dialog">✕</button>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body space-y-4">
@@ -129,7 +129,6 @@ function AddVaccinationModal({ animals, onClose, onCreated }: { animals: Animal[
             <button type="submit" className="btn btn-primary" disabled={submitting}>{submitting ? <div className="spinner w-4 h-4 border-2" /> : 'Save Vaccination'}</button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }

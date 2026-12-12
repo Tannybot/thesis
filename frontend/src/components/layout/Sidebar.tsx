@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Activity,
+  PanelLeftClose,
+  PanelLeftOpen,
   Heart,
   LayoutDashboard,
   LogOut,
@@ -30,31 +32,42 @@ const adminItems = [
   { path: '/users', label: 'User Management', icon: Users },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; onToggleCollapsed: () => void }) {
   const { user, isAdmin, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileOpen(false);
+    }
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [mobileOpen]);
+
   return (
     <>
-      {!mobileOpen && (
-        <button
-          className="mobile-sidebar-toggle lg:hidden header-action"
-          onClick={() => setMobileOpen(true)}
-          id="sidebar-toggle"
-          aria-label="Open navigation"
-        >
-          <Menu size={22} />
-        </button>
-      )}
+      <button
+        className="mobile-sidebar-toggle lg:hidden header-action"
+        onClick={() => setMobileOpen(true)}
+        id="sidebar-toggle"
+        aria-label="Open navigation"
+        aria-expanded={mobileOpen}
+        aria-controls="app-navigation"
+      >
+        <Menu size={22} />
+      </button>
 
       {mobileOpen && (
-        <div
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm z-30 lg:hidden"
+        <button
+          type="button"
+          className="sidebar-backdrop lg:hidden"
           onClick={() => setMobileOpen(false)}
+          aria-label="Close navigation"
         />
       )}
 
-      <aside className={`app-sidebar ${mobileOpen ? 'open' : ''}`}>
+      <aside id="app-navigation" className={`app-sidebar ${mobileOpen ? 'open' : ''}`} aria-label="Primary navigation">
         <div className="brand-block">
           <div className="sidebar-brand-main">
             <div className="brand-mark">
@@ -64,6 +77,14 @@ export default function Sidebar() {
               <h1 className="brand-title">HerdScan</h1>
             </div>
           </div>
+          <button
+            className="sidebar-collapse header-action"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+          </button>
           <button
             className="sidebar-close lg:hidden header-action"
             onClick={() => setMobileOpen(false)}
@@ -82,6 +103,7 @@ export default function Sidebar() {
               end={item.path === '/'}
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
               onClick={() => setMobileOpen(false)}
+              title={collapsed ? item.label : undefined}
             >
               <item.icon size={18} />
               <span>{item.label}</span>
@@ -98,6 +120,7 @@ export default function Sidebar() {
                   to={item.path}
                   className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                   onClick={() => setMobileOpen(false)}
+                  title={collapsed ? item.label : undefined}
                 >
                   <item.icon size={18} />
                   <span>{item.label}</span>

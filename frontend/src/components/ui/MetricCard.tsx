@@ -1,5 +1,5 @@
-import { ArrowUpRight } from 'lucide-react';
 import type { ComponentType, CSSProperties } from 'react';
+import AnimatedValue from './AnimatedValue';
 
 type MetricCardProps = {
   label: string;
@@ -18,13 +18,12 @@ export default function MetricCard({ label, value, icon: Icon, tone = 'var(--eme
     >
       <div className="ui-card-body metric-card">
         <div className="metric-card-header">
-          <div className="metric-card-icon" style={{ background: `linear-gradient(135deg, ${tone}, var(--cyan))` }}>
+          <div className="metric-card-icon">
             <Icon size={22} />
           </div>
-          <ArrowUpRight size={17} style={{ color: 'var(--muted)' }} />
         </div>
         <div>
-          <p className="metric-card-value">{value}</p>
+          <p className="metric-card-value"><AnimatedValue value={value} /></p>
           <p className="metric-card-label">{label}</p>
         </div>
       </div>

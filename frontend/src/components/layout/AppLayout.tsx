@@ -1,3 +1,4 @@
+import { Suspense, useState } from 'react';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import Sidebar from './Sidebar';
@@ -5,10 +6,12 @@ import AIAssistant from './AIAssistant';
 import NotificationCenter from './NotificationCenter';
 import ProfileMenu from './ProfileMenu';
 import SearchCommand from './SearchCommand';
+import PageSkeleton from '@/components/ui/PageSkeleton';
 
 export default function AppLayout() {
   const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   if (isLoading) {
     return (
@@ -23,8 +26,8 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="app-layout">
-      <Sidebar />
+    <div className={`app-layout${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <Sidebar collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((current) => !current)} />
       <div className="app-main">
         <header className="app-header">
           <SearchCommand />
@@ -35,7 +38,7 @@ export default function AppLayout() {
         </header>
 
         <main className="app-content">
-          <Outlet />
+          <Suspense fallback={<PageSkeleton />}><Outlet /></Suspense>
         </main>
       </div>
       <AIAssistant />

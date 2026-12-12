@@ -17,7 +17,7 @@ type ThemeMode = 'dark' | 'light';
 
 function getInitialTheme(): ThemeMode {
   const stored = localStorage.getItem('herdscan-theme');
-  return stored === 'light' ? 'light' : 'dark';
+  return stored === 'dark' ? 'dark' : 'light';
 }
 
 export default function ProfileMenu() {

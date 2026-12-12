@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Beef, HeartPulse, ShieldCheck, Truck } from 'lucide-react';
 import api from '@/lib/api';
 import AppLogo from '@/components/ui/AppLogo';
+import PageSkeleton from '@/components/ui/PageSkeleton';
 
 interface PublicTraceRecord {
   animal: {
@@ -55,11 +56,11 @@ export default function PublicTracePage() {
       .finally(() => setLoading(false));
   }, [token]);
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center"><div className="spinner" /></div>;
+  if (loading) return <main className="trace-page"><PageSkeleton variant="cards" /></main>;
 
   if (notFound || !record) {
     return (
-      <main className="page-shell min-h-screen flex items-center justify-center">
+      <main className="trace-page page-shell min-h-screen flex items-center justify-center">
         <div className="empty-state glass-card">
           <ShieldCheck size={42} style={{ color: 'var(--rose)' }} />
           <p className="text-xl font-bold text-white">Animal record not found</p>
@@ -72,7 +73,7 @@ export default function PublicTracePage() {
   const animal = record.animal;
 
   return (
-    <main className="page-shell min-h-screen">
+    <main className="trace-page page-shell min-h-screen">
       <div className="trace-brand-row">
         <div className="sidebar-brand-main">
           <div className="brand-mark"><AppLogo /></div>
@@ -101,7 +102,7 @@ export default function PublicTracePage() {
           <span className="badge badge-active capitalize">{animal.status}</span>
         </div>
 
-        <div className="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-4 gap-4 mt-7">
+        <div className="trace-facts">
           {[
             ['Species', animal.species],
             ['Breed', animal.breed || 'N/A'],

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
-import { Beef, Filter, Pencil, Plus, QrCode, Search, Sprout, Trash2, TrendingUp, Weight } from 'lucide-react';
+import { Beef, Filter, Pencil, Plus, QrCode, Search, Sprout, Trash2, TrendingUp, Weight, X } from 'lucide-react';
 import api from '@/lib/api';
 import type { Animal } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
+import PageSkeleton from '@/components/ui/PageSkeleton';
+import Dialog from '@/components/ui/Dialog';
 
 const speciesOptions = ['', 'cattle', 'goat', 'sheep', 'pig', 'poultry'];
 const statusOptions = ['', 'active', 'sold', 'deceased', 'transferred'];
@@ -32,6 +34,12 @@ export default function AnimalsPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(''), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
   const loadAnimals = useCallback(async () => {
     setLoading(true);
@@ -157,21 +165,29 @@ export default function AnimalsPage() {
         </form>
       </div>
 
-      {(notice || error) && (
+      {error && (
         <div
           className="p-4 rounded-xl text-sm font-semibold"
+          role="alert"
           style={{
-            background: notice ? 'rgba(52, 211, 153, 0.12)' : 'rgba(251, 113, 133, 0.12)',
-            border: notice ? '1px solid rgba(52, 211, 153, 0.25)' : '1px solid rgba(251, 113, 133, 0.25)',
-            color: notice ? 'var(--emerald)' : 'var(--rose)',
+            background: 'rgba(251, 113, 133, 0.12)',
+            border: '1px solid rgba(251, 113, 133, 0.25)',
+            color: 'var(--rose)',
           }}
         >
-          {notice || error}
+          {error}
+        </div>
+      )}
+
+      {notice && (
+        <div className="notice-toast" role="status">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice('')} aria-label="Dismiss notification"><X size={16} /></button>
         </div>
       )}
 
       {loading ? (
-        <div className="flex justify-center py-20"><div className="spinner" /></div>
+        <PageSkeleton variant="cards" />
       ) : animals.length === 0 ? (
         <div className="empty-state glass-card">
           <QrCode size={46} style={{ color: 'var(--emerald)' }} />
@@ -315,8 +331,7 @@ function RenameAnimalModal({
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+    <Dialog label="Rename Animal" onClose={onClose}>
         <div className="modal-header">
           <h2 className="text-lg font-bold text-white">Rename Animal</h2>
           <button onClick={onClose} className="btn btn-ghost btn-sm" aria-label="Close">Close</button>
@@ -349,8 +364,7 @@ function RenameAnimalModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -381,8 +395,7 @@ function CreateAnimalModal({ onClose, onCreated }: { onClose: () => void; onCrea
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+    <Dialog label="Register New Animal" onClose={onClose}>
         <div className="modal-header">
           <h2 className="text-lg font-bold text-white">Register New Animal</h2>
           <button onClick={onClose} className="btn btn-ghost btn-sm" aria-label="Close">Close</button>
@@ -458,7 +471,6 @@ function CreateAnimalModal({ onClose, onCreated }: { onClose: () => void; onCrea
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }

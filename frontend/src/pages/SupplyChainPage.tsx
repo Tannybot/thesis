@@ -1,9 +1,10 @@
-/* Supply Chain / Movements Page — Futuristic neon theme */
 import { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, MapPin, Plus, Truck, UserRound } from 'lucide-react';
 import api from '@/lib/api';
 import type { Movement, Animal } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
+import PageSkeleton from '@/components/ui/PageSkeleton';
+import Dialog from '@/components/ui/Dialog';
 
 export default function SupplyChainPage() {
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -49,11 +50,11 @@ export default function SupplyChainPage() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20"><div className="spinner" /></div>
+        <PageSkeleton variant="cards" />
       ) : movements.length === 0 ? (
         <div className="empty-state glass-card" style={{ padding: '60px 20px' }}>
-          <Truck size={48} className="mb-4" style={{ color: 'rgba(16, 185, 129, 0.3)' }} />
-          <p className="text-lg font-medium" style={{ color: 'rgba(52, 211, 153, 0.6)' }}>No movements recorded</p>
+          <Truck size={48} className="mb-4" style={{ color: 'var(--emerald)' }} />
+          <p className="text-lg font-medium" style={{ color: 'var(--muted)' }}>No movements recorded</p>
         </div>
       ) : (
         <div className="movement-list">
@@ -132,11 +133,10 @@ function AddMovementModal({ animals, onClose, onCreated }: { animals: Animal[]; 
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+    <Dialog label="Log Movement" onClose={onClose}>
         <div className="modal-header">
           <h2 className="text-lg font-semibold text-white/90">Log Movement</h2>
-          <button onClick={onClose} className="btn btn-ghost btn-sm">✕</button>
+          <button onClick={onClose} className="btn btn-ghost btn-sm" aria-label="Close dialog">✕</button>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body space-y-4">
@@ -145,7 +145,7 @@ function AddMovementModal({ animals, onClose, onCreated }: { animals: Animal[]; 
                 <option value="">Select animal...</option>
                 {animals.map((a) => <option key={a.id} value={a.id}>{a.animal_uid} — {a.name || a.species}</option>)}
               </select></div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+            <div className="form-grid">
               <div><label className="input-label">Movement Type *</label>
                 <select className="input-field" value={form.movement_type} onChange={(e) => setForm({ ...form, movement_type: e.target.value })}>
                   <option value="transport">Transport</option><option value="transfer">Transfer</option>
@@ -154,13 +154,13 @@ function AddMovementModal({ animals, onClose, onCreated }: { animals: Animal[]; 
               <div><label className="input-label">Departure Date *</label>
                 <input className="input-field" type="datetime-local" value={form.departure_date} onChange={(e) => setForm({ ...form, departure_date: e.target.value })} required /></div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+            <div className="form-grid">
               <div><label className="input-label">From Location *</label>
                 <input className="input-field" value={form.from_location} onChange={(e) => setForm({ ...form, from_location: e.target.value })} required /></div>
               <div><label className="input-label">To Location *</label>
                 <input className="input-field" value={form.to_location} onChange={(e) => setForm({ ...form, to_location: e.target.value })} required /></div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+            <div className="form-grid">
               <div><label className="input-label">Handler</label>
                 <input className="input-field" value={form.handler} onChange={(e) => setForm({ ...form, handler: e.target.value })} /></div>
               <div><label className="input-label">Transport Method</label>
@@ -181,7 +181,6 @@ function AddMovementModal({ animals, onClose, onCreated }: { animals: Animal[]; 
             <button type="submit" className="btn btn-primary" disabled={submitting}>{submitting ? <div className="spinner w-4 h-4 border-2" /> : 'Log Movement'}</button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }

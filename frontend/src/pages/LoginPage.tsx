@@ -11,7 +11,7 @@ function getErrorMessage(error: unknown) {
     if (error.response?.status === 401 || error.response?.status === 403) {
       return 'Invalid credentials or temporarily locked account.';
     }
-    if (!error.response) return 'Cannot reach the backend API. Check VITE_API_BASE_URL and CORS settings.';
+    if (!error.response) return 'Cannot reach the backend API. Please try again shortly.';
   }
   return 'Login failed. Please try again.';
 }
@@ -158,7 +158,7 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-4 pt-1">
+            <div className="login-options flex items-center justify-between gap-4 pt-1">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" className="w-4 h-4 rounded" style={{ accentColor: 'var(--emerald)' }} />
                 <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>Remember me</span>

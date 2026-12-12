@@ -1,8 +1,9 @@
-/* Treatments Page — Futuristic neon theme */
 import { useEffect, useState } from 'react';
 import { Pill, Plus } from 'lucide-react';
 import api from '@/lib/api';
 import type { Treatment, Animal } from '@/types';
+import PageSkeleton from '@/components/ui/PageSkeleton';
+import Dialog from '@/components/ui/Dialog';
 
 export default function TreatmentsPage() {
   const [treatments, setTreatments] = useState<Treatment[]>([]);
@@ -41,7 +42,7 @@ export default function TreatmentsPage() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20"><div className="spinner" /></div>
+        <PageSkeleton />
       ) : (
         <div className="glass-card table-wrapper min-w-0">
           <table className="data-table">
@@ -50,16 +51,16 @@ export default function TreatmentsPage() {
             </thead>
             <tbody>
               {treatments.length === 0 ? (
-                <tr><td colSpan={7} className="text-center py-8" style={{ color: 'rgba(52, 211, 153, 0.4)' }}>No treatments found</td></tr>
+                <tr><td colSpan={7} className="text-center py-8" style={{ color: 'var(--muted)' }}>No treatments found</td></tr>
               ) : treatments.map((t) => (
                 <tr key={t.id}>
-                  <td className="whitespace-nowrap">{t.treatment_date}</td>
-                  <td className="font-mono text-sm" style={{ color: '#22d3ee' }}>{t.animal_uid}</td>
-                  <td className="capitalize">{t.treatment_type}</td>
-                  <td>{t.medication || '—'}</td>
-                  <td>{t.dosage || '—'}</td>
-                  <td>{t.administered_by || '—'}</td>
-                  <td>{t.next_treatment_date || '—'}</td>
+                  <td data-label="Date" className="whitespace-nowrap">{t.treatment_date}</td>
+                  <td data-label="Animal" className="font-mono text-sm" style={{ color: 'var(--emerald)' }}>{t.animal_uid}</td>
+                  <td data-label="Type" className="capitalize">{t.treatment_type}</td>
+                  <td data-label="Medication">{t.medication || '—'}</td>
+                  <td data-label="Dosage">{t.dosage || '—'}</td>
+                  <td data-label="By">{t.administered_by || '—'}</td>
+                  <td data-label="Next date">{t.next_treatment_date || '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -95,11 +96,10 @@ function AddTreatmentModal({ animals, onClose, onCreated }: { animals: Animal[];
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+    <Dialog label="Add Treatment" onClose={onClose}>
         <div className="modal-header">
           <h2 className="text-lg font-semibold text-white/90">Log Treatment</h2>
-          <button onClick={onClose} className="btn btn-ghost btn-sm">✕</button>
+          <button onClick={onClose} className="btn btn-ghost btn-sm" aria-label="Close dialog">✕</button>
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body space-y-4">
@@ -137,7 +137,6 @@ function AddTreatmentModal({ animals, onClose, onCreated }: { animals: Animal[];
             <button type="submit" className="btn btn-primary" disabled={submitting}>{submitting ? <div className="spinner w-4 h-4 border-2" /> : 'Save Treatment'}</button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }

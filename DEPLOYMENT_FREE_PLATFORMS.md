@@ -43,11 +43,7 @@ Output directory:
 dist
 ```
 
-Required Vercel environment variable:
-
-```env
-VITE_API_BASE_URL=https://your-backend.onrender.com/api
-```
+The frontend calls `/api` on its own origin. `frontend/vercel.json` rewrites those requests to the Render backend. If your Render service uses a different URL, update the rewrite destination before deploying.
 
 `frontend/vercel.json` handles React Router fallback routes, including:
 
@@ -220,10 +216,11 @@ Verify after deployment:
 
 Frontend cannot reach backend:
 
-- Check `VITE_API_BASE_URL=https://your-backend.onrender.com/api`.
-- Redeploy Vercel after changing env vars.
+- Check that `/api/health` on the Vercel domain returns JSON from Render.
+- Check the `/api/:path*` rewrite destination in `frontend/vercel.json` or the root `vercel.json`, depending on the Vercel root directory.
+- Redeploy Vercel after changing the rewrite.
 - Check Render service is awake and healthy.
-- Check backend CORS includes the Vercel domain.
+- Check backend CORS includes the Vercel domain if calling Render directly from another client.
 
 Backend cannot connect to database:
 
@@ -241,7 +238,7 @@ QR opens frontend but no record appears:
 
 - Confirm the animal UID exists in Supabase.
 - Confirm `/api/trace/{animal_uid}` works on Render.
-- Confirm `VITE_API_BASE_URL` points to the correct backend.
+- Confirm the Vercel `/api/:path*` rewrite points to the correct backend.
 
 Render free service is slow:
 
