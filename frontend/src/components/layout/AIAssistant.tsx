@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import axios from 'axios';
 import { Bot, Send, Sparkles, X } from 'lucide-react';
@@ -16,10 +16,20 @@ export default function AIAssistant() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      text: 'Ask concise questions about animals, health records, treatments, vaccinations, or traceability data.',
+      text: 'Ask about animals and their records.',
     },
   ]);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const fabRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') closeAssistant();
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -39,7 +49,7 @@ export default function AIAssistant() {
         ...current,
         {
           role: 'assistant',
-          text: detail || 'I could not answer right now. Check that Ollama is running locally.',
+          text: detail || 'Assistant unavailable. Please try again later.',
         },
       ]);
     } finally {
@@ -52,6 +62,11 @@ export default function AIAssistant() {
     window.setTimeout(() => inputRef.current?.focus(), 80);
   }
 
+  function closeAssistant() {
+    setOpen(false);
+    window.setTimeout(() => fabRef.current?.focus(), 0);
+  }
+
   return (
     <div className="ai-assistant">
       {open && (
@@ -61,15 +76,14 @@ export default function AIAssistant() {
               <span className="ai-avatar"><Bot size={19} /></span>
               <div className="min-w-0">
                 <h2>HerdScan Assistant</h2>
-                <p>Concise answers from allowed records</p>
               </div>
             </div>
-            <button type="button" className="header-action ai-close" onClick={() => setOpen(false)} aria-label="Close assistant">
+            <button type="button" className="header-action ai-close" onClick={closeAssistant} aria-label="Close assistant">
               <X size={18} />
             </button>
           </header>
 
-          <div className="ai-messages">
+          <div className="ai-messages" role="log" aria-live="polite" aria-label="Assistant messages">
             {messages.map((message, index) => (
               <div key={`${message.role}-${index}`} className={`ai-message ${message.role}`}>
                 <p>{message.text}</p>
@@ -77,7 +91,7 @@ export default function AIAssistant() {
             ))}
             {loading && (
               <div className="ai-message assistant">
-                <p>Checking the system records...</p>
+                <p>Checking records...</p>
               </div>
             )}
           </div>
@@ -88,6 +102,7 @@ export default function AIAssistant() {
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
               className="input-field"
+              aria-label="Ask the assistant"
               placeholder="Ask a question..."
               maxLength={800}
             />
@@ -99,7 +114,7 @@ export default function AIAssistant() {
       )}
 
       {!open && (
-        <button type="button" className="ai-fab" onClick={openAssistant} aria-label="Open AI assistant">
+        <button type="button" className="ai-fab" ref={fabRef} onClick={openAssistant} aria-label="Open AI assistant">
           <Sparkles size={20} />
           <span>AI</span>
         </button>

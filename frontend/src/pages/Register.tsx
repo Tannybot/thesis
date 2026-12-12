@@ -63,15 +63,9 @@ export default function Register() {
         </div>
 
         <div className="max-w-3xl">
-          <span className="page-eyebrow"><ShieldCheck size={14} /> User-only signup</span>
-          <h2 className="hero-title mt-4">Join the platform without exposing admin access.</h2>
-          <p className="hero-copy">
-            Public registration creates standard user accounts only. Administrative roles remain protected
-            inside the system.
-          </p>
+          <h2 className="hero-title">Create your account.</h2>
+          <p className="hero-copy">Access livestock records and traceability.</p>
         </div>
-
-        <p className="text-sm" style={{ color: 'rgba(244, 251, 247, 0.55)' }}>Secure livestock data starts with safe access control.</p>
       </section>
 
       <section className="auth-panel">
@@ -82,9 +76,7 @@ export default function Register() {
           </div>
 
           <div className="mb-8">
-            <span className="page-eyebrow">Create account</span>
-            <h2 className="text-4xl font-black text-white tracking-tight mt-3">Register</h2>
-            <p className="mt-2" style={{ color: 'var(--muted)' }}>Create a secure user account for livestock monitoring workflows.</p>
+            <h2 className="auth-form-title">Create account</h2>
           </div>
 
           {error && (

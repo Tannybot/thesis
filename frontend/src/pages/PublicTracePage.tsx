@@ -85,9 +85,7 @@ export default function PublicTracePage() {
 
       <div className="page-toolbar">
         <div className="page-header">
-          <span className="page-eyebrow"><ShieldCheck size={14} /> Traceability Record</span>
-          <h1 className="page-title">{animal.name || animal.animal_uid}</h1>
-          <p className="page-subtitle">QR-verified livestock identity, health, and movement summary.</p>
+          <h1 className="page-title">Trace record</h1>
         </div>
         <Link to="/login" className="btn btn-secondary">Staff Login</Link>
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Heart, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import api from '@/lib/api';
 import type { HealthRecord, Animal } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
@@ -11,10 +11,12 @@ export default function HealthRecordsPage() {
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => { loadData(); }, []);
 
   async function loadData() {
+    setError('');
     try {
       const animalsRes = await api.get('/animals/', { params: { per_page: 100 } });
       setAnimals(animalsRes.data.animals);
@@ -25,7 +27,7 @@ export default function HealthRecordsPage() {
       }
       allRecords.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       setRecords(allRecords);
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); setError('Could not load health records.'); }
     finally { setLoading(false); }
   }
 
@@ -33,14 +35,14 @@ export default function HealthRecordsPage() {
     <div className="page-shell">
       <div className="page-toolbar">
         <div className="page-header">
-          <span className="page-eyebrow"><Heart size={14} /> Clinical Records</span>
           <h1 className="page-title">Health Records</h1>
-          <p className="page-subtitle">Monitor livestock health status and disease records</p>
         </div>
         <button className="btn btn-primary page-toolbar-action" onClick={() => setShowModal(true)} id="add-health-record-btn">
           <Plus size={18} /> Add Record
         </button>
       </div>
+
+      {error && <div className="form-error" role="alert">{error}</div>}
 
       {loading ? (
         <PageSkeleton />
@@ -83,14 +85,16 @@ export default function HealthRecordsPage() {
 function AddHealthRecordModal({ animals, onClose, onCreated }: { animals: Animal[]; onClose: () => void; onCreated: () => void }) {
   const [form, setForm] = useState({ animal_id: '', record_type: 'checkup', description: '', severity: 'low', diagnosis: '', record_date: '' });
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError('');
     setSubmitting(true);
     try {
       await api.post('/health-records/', { ...form, animal_id: parseInt(form.animal_id) });
       onCreated();
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); setError('Could not save health record.'); }
     finally { setSubmitting(false); }
   }
 
@@ -102,6 +106,7 @@ function AddHealthRecordModal({ animals, onClose, onCreated }: { animals: Animal
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body space-y-4">
+            {error && <div className="form-error" role="alert">{error}</div>}
             <div><label className="input-label">Animal *</label>
               <select className="input-field" value={form.animal_id} onChange={(e) => setForm({ ...form, animal_id: e.target.value })} required>
                 <option value="">Select animal...</option>

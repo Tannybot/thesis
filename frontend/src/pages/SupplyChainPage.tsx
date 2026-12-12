@@ -11,10 +11,12 @@ export default function SupplyChainPage() {
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => { loadData(); }, []);
 
   async function loadData() {
+    setError('');
     try {
       const animalsRes = await api.get('/animals/', { params: { per_page: 100 } });
       setAnimals(animalsRes.data.animals);
@@ -25,7 +27,7 @@ export default function SupplyChainPage() {
       }
       allMov.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       setMovements(allMov);
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); setError('Could not load movements.'); }
     finally { setLoading(false); }
   }
 
@@ -40,14 +42,14 @@ export default function SupplyChainPage() {
     <div className="page-shell">
       <div className="page-toolbar">
         <div className="page-header">
-          <span className="page-eyebrow"><Truck size={14} /> Movement Ledger</span>
           <h1 className="page-title">Supply Chain</h1>
-          <p className="page-subtitle">Farm-to-market traceability and movement tracking</p>
         </div>
         <button className="btn btn-primary page-toolbar-action" onClick={() => setShowModal(true)} id="add-movement-btn">
           <Plus size={18} /> Log Movement
         </button>
       </div>
+
+      {error && <div className="form-error" role="alert">{error}</div>}
 
       {loading ? (
         <PageSkeleton variant="cards" />
@@ -117,9 +119,11 @@ function AddMovementModal({ animals, onClose, onCreated }: { animals: Animal[]; 
     departure_date: '', handler: '', transport_method: 'truck', purpose: '', buyer_info: '', notes: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError('');
     setSubmitting(true);
     try {
       await api.post('/movements/', {
@@ -128,7 +132,7 @@ function AddMovementModal({ animals, onClose, onCreated }: { animals: Animal[]; 
         buyer_info: form.buyer_info || null,
       });
       onCreated();
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); setError('Could not save movement.'); }
     finally { setSubmitting(false); }
   }
 
@@ -140,6 +144,7 @@ function AddMovementModal({ animals, onClose, onCreated }: { animals: Animal[]; 
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body space-y-4">
+            {error && <div className="form-error" role="alert">{error}</div>}
             <div><label className="input-label">Animal *</label>
               <select className="input-field" value={form.animal_id} onChange={(e) => setForm({ ...form, animal_id: e.target.value })} required>
                 <option value="">Select animal...</option>

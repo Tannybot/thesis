@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Users, Shield, UserCheck, UserX } from 'lucide-react';
+import { Shield, UserCheck, UserX } from 'lucide-react';
 import api from '@/lib/api';
 import type { User } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
@@ -7,29 +7,35 @@ import { Navigate } from 'react-router-dom';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 
 export default function UsersPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   useEffect(() => { loadUsers(); }, []);
 
   async function loadUsers() {
+    setError('');
     try {
       const res = await api.get('/users/');
       setUsers(res.data.users);
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); setError('Could not load users.'); }
     finally { setLoading(false); }
   }
 
   async function toggleUser(userId: number, isActive: boolean) {
+    setUpdatingId(userId);
+    setError('');
     try {
       if (isActive) {
         await api.delete(`/users/${userId}`);
       } else {
         await api.put(`/users/${userId}`, { is_active: true });
       }
-      loadUsers();
-    } catch (err) { console.error(err); }
+      await loadUsers();
+    } catch (err) { console.error(err); setError('Could not update user access.'); }
+    finally { setUpdatingId(null); }
   }
 
   if (!isAdmin) return <Navigate to="/" replace />;
@@ -37,10 +43,10 @@ export default function UsersPage() {
   return (
     <div className="page-shell">
       <div className="page-header">
-        <span className="page-eyebrow"><Users size={14} /> Access Control</span>
-        <h1 className="page-title">User Management</h1>
-        <p className="page-subtitle">Manage system users and access control</p>
+        <h1 className="page-title">Users</h1>
       </div>
+
+      {error && <div className="form-error" role="alert">{error}</div>}
 
       {loading ? (
         <PageSkeleton />
@@ -70,6 +76,8 @@ export default function UsersPage() {
                   <td data-label="Actions">
                     <button
                       onClick={() => toggleUser(u.id, u.is_active)}
+                      disabled={updatingId === u.id || (u.is_active && currentUser?.id === u.id)}
+                      title={currentUser?.id === u.id ? 'You cannot deactivate your own account' : undefined}
                       className={`btn btn-sm ${u.is_active ? 'btn-danger' : 'btn-primary'}`}
                       id={`toggle-user-${u.id}`}
                     >

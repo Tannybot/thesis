@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pill, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import api from '@/lib/api';
 import type { Treatment, Animal } from '@/types';
 import PageSkeleton from '@/components/ui/PageSkeleton';
@@ -10,10 +10,12 @@ export default function TreatmentsPage() {
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => { loadData(); }, []);
 
   async function loadData() {
+    setError('');
     try {
       const animalsRes = await api.get('/animals/', { params: { per_page: 100 } });
       setAnimals(animalsRes.data.animals);
@@ -24,7 +26,7 @@ export default function TreatmentsPage() {
       }
       allTreatments.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       setTreatments(allTreatments);
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); setError('Could not load treatments.'); }
     finally { setLoading(false); }
   }
 
@@ -32,14 +34,14 @@ export default function TreatmentsPage() {
     <div className="page-shell">
       <div className="page-toolbar">
         <div className="page-header">
-          <span className="page-eyebrow"><Pill size={14} /> Treatment Logs</span>
           <h1 className="page-title">Treatments</h1>
-          <p className="page-subtitle">Track medical treatments and medications</p>
         </div>
         <button className="btn btn-primary page-toolbar-action" onClick={() => setShowModal(true)} id="add-treatment-btn">
           <Plus size={18} /> Log Treatment
         </button>
       </div>
+
+      {error && <div className="form-error" role="alert">{error}</div>}
 
       {loading ? (
         <PageSkeleton />
@@ -81,9 +83,11 @@ function AddTreatmentModal({ animals, onClose, onCreated }: { animals: Animal[];
     treatment_date: '', next_treatment_date: '', administered_by: '', notes: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError('');
     setSubmitting(true);
     try {
       await api.post('/treatments/', {
@@ -91,7 +95,7 @@ function AddTreatmentModal({ animals, onClose, onCreated }: { animals: Animal[];
         next_treatment_date: form.next_treatment_date || null,
       });
       onCreated();
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); setError('Could not save treatment.'); }
     finally { setSubmitting(false); }
   }
 
@@ -103,6 +107,7 @@ function AddTreatmentModal({ animals, onClose, onCreated }: { animals: Animal[];
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body space-y-4">
+            {error && <div className="form-error" role="alert">{error}</div>}
             <div><label className="input-label">Animal *</label>
               <select className="input-field" value={form.animal_id} onChange={(e) => setForm({ ...form, animal_id: e.target.value })} required>
                 <option value="">Select animal...</option>

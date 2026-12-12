@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Bell, CalendarClock, CheckCircle2, Clock, X } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, CheckCircle2, ChevronDown, X } from 'lucide-react';
 import api from '@/lib/api';
 
 type Notice = {
@@ -31,6 +31,7 @@ export default function NotificationCenter() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -50,6 +51,7 @@ export default function NotificationCenter() {
 
   async function loadNotifications() {
     setLoading(true);
+    setError(false);
     try {
       const [statsRes, activityRes] = await Promise.all([
         api.get<DashboardStats>('/dashboard/stats'),
@@ -62,41 +64,36 @@ export default function NotificationCenter() {
           id: 'health-alerts',
           title: 'Health alerts',
           summary: `${stats.health_alerts || 0} record${stats.health_alerts === 1 ? '' : 's'} need attention`,
-          details: 'Review health records marked with medium, high, or critical severity. Use the Health Records page to inspect diagnosis, severity, and recorded notes.',
+          details: 'Review severity and diagnosis in Health Records.',
           tone: (stats.health_alerts || 0) > 0 ? 'warning' : 'success',
         },
         {
           id: 'vaccinations',
           title: 'Upcoming vaccinations',
           summary: `${stats.upcoming_vaccinations || 0} vaccination${stats.upcoming_vaccinations === 1 ? '' : 's'} due soon`,
-          details: 'Open Vaccinations to check due dates, vaccine names, batches, and the animal IDs connected to each schedule.',
+          details: 'Check due dates in Vaccinations.',
           tone: (stats.upcoming_vaccinations || 0) > 0 ? 'info' : 'success',
         },
         {
           id: 'registrations',
           title: 'Recent registrations',
           summary: `${stats.recent_registrations || 0} new registration${stats.recent_registrations === 1 ? '' : 's'} this month`,
-          details: `Current dashboard scope has ${stats.active_animals || 0} active animals out of ${stats.total_animals || 0} total tracked animals.`,
+          details: `${stats.active_animals || 0} active of ${stats.total_animals || 0} animals.`,
           tone: 'info',
         },
         ...activity.slice(0, 3).map((item, index) => ({
           id: `activity-${index}`,
           title: item.title,
           summary: item.description,
-          details: `Recent ${item.type} activity recorded in the system. Open the related module for full record details and linked animal information.`,
+          details: item.date ? new Date(item.date).toLocaleString() : item.type,
           tone: 'info' as const,
         })),
       ];
       setNotices(nextNotices);
       setLoaded(true);
     } catch {
-      setNotices([{
-        id: 'notification-error',
-        title: 'Notifications unavailable',
-        summary: 'Unable to load dashboard notifications.',
-        details: 'Check that the backend API is running and your session is still valid.',
-        tone: 'warning',
-      }]);
+      setNotices([]);
+      setError(true);
       setLoaded(true);
     } finally {
       setLoading(false);
@@ -133,6 +130,8 @@ export default function NotificationCenter() {
           <div className="notification-list">
             {loading ? (
               <div className="notification-empty"><div className="spinner w-5 h-5 border-2" /> Loading notifications</div>
+            ) : error ? (
+              <div className="notification-empty" role="alert">Notifications unavailable. <button type="button" onClick={() => void loadNotifications()}>Retry</button></div>
             ) : notices.length === 0 ? (
               <div className="notification-empty">No notifications</div>
             ) : notices.map((notice) => {
@@ -140,13 +139,13 @@ export default function NotificationCenter() {
               const Icon = notice.tone === 'warning' ? AlertTriangle : notice.tone === 'success' ? CheckCircle2 : CalendarClock;
               return (
                 <article key={notice.id} className={`notification-item ${notice.tone}`}>
-                  <button type="button" onClick={() => setExpandedId(expanded ? null : notice.id)}>
+                  <button type="button" onClick={() => setExpandedId(expanded ? null : notice.id)} aria-expanded={expanded}>
                     <span className="notification-icon"><Icon size={16} /></span>
                     <span className="notification-copy">
                       <strong>{notice.title}</strong>
                       <span>{notice.summary}</span>
                     </span>
-                    <Clock size={14} className="notification-expand-icon" />
+                    <ChevronDown size={14} className={`notification-expand-icon${expanded ? ' rotate-180' : ''}`} />
                   </button>
                   {expanded && <p className="notification-details">{notice.details}</p>}
                 </article>

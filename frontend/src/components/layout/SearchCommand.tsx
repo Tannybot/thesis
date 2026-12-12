@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -16,7 +16,7 @@ export default function SearchCommand() {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const { results, loading } = useSearchCommand(query, isAdmin);
+  const { results, loading, error } = useSearchCommand(query, isAdmin);
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
@@ -41,12 +41,11 @@ export default function SearchCommand() {
   }, [open]);
 
   const hasQuery = query.trim().length > 0;
-  const visibleResults = useMemo(() => results, [results]);
-
   function selectResult(item: SearchableItem) {
     navigate(item.route);
     setOpen(false);
     setQuery('');
+    inputRef.current?.blur();
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -59,7 +58,7 @@ export default function SearchCommand() {
 
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex((current) => Math.min(current + 1, Math.max(visibleResults.length - 1, 0)));
+      setActiveIndex((current) => Math.min(current + 1, Math.max(results.length - 1, 0)));
     }
 
     if (event.key === 'ArrowUp') {
@@ -67,9 +66,9 @@ export default function SearchCommand() {
       setActiveIndex((current) => Math.max(current - 1, 0));
     }
 
-    if (event.key === 'Enter' && visibleResults[activeIndex]) {
+    if (event.key === 'Enter' && results[activeIndex]) {
       event.preventDefault();
-      selectResult(visibleResults[activeIndex]);
+      selectResult(results[activeIndex]);
     }
   }
 
@@ -102,7 +101,8 @@ export default function SearchCommand() {
           id={resultsId}
           query={query}
           loading={loading}
-          results={visibleResults}
+          error={error}
+          results={results}
           activeIndex={activeIndex}
           onActiveIndexChange={setActiveIndex}
           onSelect={selectResult}

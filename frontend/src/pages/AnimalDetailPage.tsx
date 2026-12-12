@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft, QrCode, Heart, Pill, Syringe, Truck,
@@ -22,6 +22,8 @@ export default function AnimalDetailPage() {
   const [qrBroken, setQrBroken] = useState(false);
   const [qrBlobUrl, setQrBlobUrl] = useState<string | null>(null);
   const [qrFullscreen, setQrFullscreen] = useState(false);
+  const [error, setError] = useState('');
+  const qrDialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
@@ -35,11 +37,24 @@ export default function AnimalDetailPage() {
     if (!qrFullscreen) return;
 
     const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = 'hidden';
+    qrDialogRef.current?.querySelector<HTMLElement>('button')?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setQrFullscreen(false);
+      } else if (event.key === 'Tab' && qrDialogRef.current) {
+        const buttons = qrDialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled)');
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        if (first && last && event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (first && last && !event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     }
 
@@ -47,11 +62,16 @@ export default function AnimalDetailPage() {
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
     };
   }, [qrFullscreen]);
 
   const loadAnimal = useCallback(async () => {
     setLoading(true);
+    setError('');
+    setAnimal(null);
+    setQrBlobUrl(null);
+    setQrBroken(false);
     try {
       const [animalRes, timelineRes] = await Promise.all([
         api.get(`/animals/${id}`),
@@ -82,6 +102,7 @@ export default function AnimalDetailPage() {
 
     } catch (err) {
       console.error('Failed to load animal', err);
+      setError('Could not load all animal details.');
     } finally {
       setLoading(false);
     }
@@ -110,7 +131,7 @@ export default function AnimalDetailPage() {
   }
 
   if (!animal) {
-    return <div className="empty-state glass-card"><p>Animal not found</p></div>;
+    return <div className="empty-state glass-card" role="alert"><p>{error || 'Animal not found'}</p></div>;
   }
 
   const tabs = [
@@ -126,6 +147,7 @@ export default function AnimalDetailPage() {
   return (
     <>
     <div className="page-shell print:hidden">
+      {error && <div className="form-error" role="alert">{error}</div>}
       {/* Breadcrumb */}
       <Link
         to="/animals"
@@ -193,13 +215,14 @@ export default function AnimalDetailPage() {
               )}
             </button>
             <div className="animal-detail-qr-actions">
-              <button onClick={printQR} className="btn btn-secondary btn-sm">
+              <button onClick={printQR} disabled={qrBroken || !qrBlobUrl} className="btn btn-secondary btn-sm">
                 <Printer size={14} /> Print
               </button>
-              <button onClick={handleSave} disabled={!qrBlobUrl} className="btn btn-primary btn-sm">
+              <button onClick={handleSave} disabled={qrBroken || !qrBlobUrl} className="btn btn-primary btn-sm">
                 <Download size={14} /> Save
               </button>
             </div>
+            {qrBroken && <p className="text-sm" role="alert">QR code unavailable</p>}
           </div>
         </div>
       </div>
@@ -231,22 +254,22 @@ export default function AnimalDetailPage() {
             <div className="glass-card flex-1">
                 <h3 className="detail-section-title">
                   <QrCode size={20} />
-                  Identity & Details
+                  Details
                 </h3>
                 
                 <div className="animal-identity-grid">
                   {[
-                    ['Unique ID', animal.animal_uid],
-                    ['System Name', animal.name || 'N/A'],
-                    ['Species Category', animal.species],
-                    ['Specific Breed', animal.breed || 'N/A'],
-                    ['Biological Gender', animal.gender],
+                    ['UID', animal.animal_uid],
+                    ['Name', animal.name || 'N/A'],
+                    ['Species', animal.species],
+                    ['Breed', animal.breed || 'N/A'],
+                    ['Gender', animal.gender],
                     ['Date of Birth', animal.date_of_birth || 'N/A'],
-                    ['Recorded Weight', animal.weight ? `${animal.weight} kg` : 'N/A'],
+                    ['Weight', animal.weight ? `${animal.weight} kg` : 'N/A'],
                     ['Growth Stage', animal.growth_stage || 'N/A'],
-                    ['Platform Status', animal.status],
-                    ['Current Owner', animal.owner_name],
-                    ['Date Registered', new Date(animal.created_at).toLocaleDateString()],
+                    ['Status', animal.status],
+                    ['Owner', animal.owner_name],
+                    ['Registered', new Date(animal.created_at).toLocaleDateString()],
                   ].map(([label, value]) => (
                     <div key={label} className="animal-identity-field">
                       <span className="animal-identity-label">{label}</span>
@@ -257,7 +280,7 @@ export default function AnimalDetailPage() {
                 
                 {animal.notes && (
                   <div className="animal-detail-notes">
-                    <span className="animal-identity-label">Additional Notes</span>
+                    <span className="animal-identity-label">Notes</span>
                     <p>
                       <CollapsibleText text={animal.notes} collapsedLength={180} />
                     </p>
@@ -269,7 +292,7 @@ export default function AnimalDetailPage() {
             <div className="glass-card animal-summary-card">
               <h3 className="detail-section-title">
                 <Activity size={20} />
-                Activity Summary
+                Records
               </h3>
               <div className="animal-summary-list">
                 {[
@@ -433,7 +456,7 @@ export default function AnimalDetailPage() {
         aria-label={`Full-screen QR code for ${animal.animal_uid}`}
         onClick={() => setQrFullscreen(false)}
       >
-        <div className="qr-fullscreen-panel" onClick={(event) => event.stopPropagation()}>
+        <div className="qr-fullscreen-panel" ref={qrDialogRef} onClick={(event) => event.stopPropagation()}>
           <button
             type="button"
             className="qr-fullscreen-close"

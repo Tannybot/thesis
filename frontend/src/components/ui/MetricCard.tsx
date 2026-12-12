@@ -12,7 +12,7 @@ type MetricCardProps = {
 export default function MetricCard({ label, value, icon: Icon, tone = 'var(--emerald)', visual = 'activity' }: MetricCardProps) {
   return (
     <div
-      className="ui-card animate-in metric-card-shell"
+      className="ui-card metric-card-shell"
       data-visual={visual}
       style={{ '--metric-tone': tone } as CSSProperties}
     >

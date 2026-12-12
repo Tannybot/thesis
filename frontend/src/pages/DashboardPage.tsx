@@ -8,7 +8,6 @@ import {
   PawPrint,
   ShieldCheck,
   Syringe,
-  TrendingUp,
   Users,
   PlusCircle,
   ClipboardList,
@@ -49,13 +48,12 @@ const tooltipStyle = {
 };
 
 export default function DashboardPage() {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [healthData, setHealthData] = useState<{ monthly_records: { month: string; count: number }[] } | null>(null);
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [reduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   useEffect(() => {
     loadDashboard();
@@ -92,23 +90,22 @@ export default function DashboardPage() {
     { label: 'Sold', value: stats.sold_animals, color: 'var(--amber)' },
     { label: 'Deceased', value: stats.deceased_animals, color: 'var(--rose)' },
   ].filter((item) => item.value > 0);
-  const footprintPoints = stats.species_breakdown.length > 0 ? stats.species_breakdown : [{ species: 'No data', count: 0 }];
   const quickActions = isAdmin ? [
     { label: 'Monitor Animals', to: '/animals', icon: PawPrint },
     { label: 'Review Health', to: '/health-records', icon: HeartPulse },
     { label: 'Vaccination Queue', to: '/vaccinations', icon: Syringe },
     { label: 'Manage Users', to: '/users', icon: Users },
   ] : [
-    { label: 'Register Animal', to: '/animals', icon: PlusCircle },
+    { label: 'Animals', to: '/animals', icon: PlusCircle },
     { label: 'Review Health', to: '/health-records', icon: HeartPulse },
     { label: 'Vaccination Queue', to: '/vaccinations', icon: Syringe },
     { label: 'Trace Movements', to: '/supply-chain', icon: ClipboardList },
   ];
   const statCards = isAdmin ? [
     { label: 'Total Animals', value: stats.total_animals, icon: PawPrint, tone: 'var(--emerald)', visual: 'livestock' as const },
-    { label: 'Verified Animals', value: stats.active_animals, icon: ShieldCheck, tone: 'var(--emerald)', visual: 'verified' as const },
-    { label: 'Pending Records', value: pendingRecords, icon: AlertTriangle, tone: 'var(--amber)', visual: 'records' as const },
-    { label: 'Recent Activity', value: activities.length, icon: Activity, tone: 'var(--indigo)', visual: 'activity' as const },
+    { label: 'Active Animals', value: stats.active_animals, icon: ShieldCheck, tone: 'var(--emerald)', visual: 'verified' as const },
+    { label: 'Alerts & Due', value: pendingRecords, icon: AlertTriangle, tone: 'var(--amber)', visual: 'records' as const },
+    { label: 'Recent Events', value: activities.length, icon: Activity, tone: 'var(--indigo)', visual: 'activity' as const },
   ] : [
     { label: 'My Animals', value: stats.total_animals, icon: PawPrint, tone: 'var(--emerald)', visual: 'livestock' as const },
     { label: 'Active Livestock', value: stats.active_animals, icon: Activity, tone: 'var(--emerald)', visual: 'verified' as const },
@@ -118,25 +115,7 @@ export default function DashboardPage() {
 
   return (
     <div className="page-shell dashboard-page">
-      <PageHeader
-        title={isAdmin ? 'Monitoring Dashboard' : 'My Herd Dashboard'}
-        subtitle={
-          isAdmin
-            ? `Welcome back, ${user?.full_name}. Monitor user-submitted animals, record quality, recent activity, and herd-level analytics.`
-            : `Welcome back, ${user?.full_name}. Register animals, track health activity, and review QR-linked traceability records.`
-        }
-        action={(
-          <Card className="dashboard-summary-card">
-            <div className="flex items-center gap-3">
-              <div className="metric-card-icon"><TrendingUp size={21} /></div>
-              <div className="min-w-0">
-                <p className="metric-card-value">{stats.recent_registrations}</p>
-                <p className="metric-card-label">new registrations this month</p>
-              </div>
-            </div>
-          </Card>
-        )}
-      />
+      <PageHeader title="Dashboard" />
 
       <section className="page-section">
         <div className="grid-stat-tiles">
@@ -147,12 +126,11 @@ export default function DashboardPage() {
       </section>
 
       <section className="page-section">
-        <SectionTitle title="Analytics" subtitle="Distribution and growth charts from the current dashboard scope." />
         <div className="grid-charts">
           <Card>
             <SectionTitle icon={<PawPrint size={20} style={{ color: 'var(--emerald)' }} />} title="Species Distribution" />
             {stats.species_breakdown.length > 0 ? (
-              <ResponsiveContainer width="100%" height={340}>
+              <ResponsiveContainer width="100%" height={260}>
                 <PieChart>
                   <Pie
                     data={stats.species_breakdown}
@@ -163,16 +141,14 @@ export default function DashboardPage() {
                     outerRadius={100}
                     innerRadius={58}
                     paddingAngle={5}
-                    isAnimationActive={!reduceMotion}
-                    animationDuration={260}
-                    animationEasing="ease-out"
+                    isAnimationActive={false}
                     stroke="var(--panel)"
                     strokeWidth={2}
                   >
                     {stats.species_breakdown.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                   </Pie>
                   <Tooltip contentStyle={tooltipStyle} />
-                  <Legend verticalAlign="top" wrapperStyle={{ paddingBottom: 22, fontSize: 12 }} />
+                  <Legend verticalAlign="top" wrapperStyle={{ paddingBottom: 22, fontSize: 12 }} formatter={(value) => <span style={{ color: 'var(--muted)' }}>{value}</span>} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
@@ -183,7 +159,7 @@ export default function DashboardPage() {
           <Card>
             <SectionTitle icon={<Activity size={20} style={{ color: 'var(--cyan)' }} />} title="Growth Stages" />
             {stats.growth_stage_breakdown.length > 0 ? (
-              <ResponsiveContainer width="100%" height={340}>
+              <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={stats.growth_stage_breakdown} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
                   <defs>
                     <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
@@ -195,7 +171,7 @@ export default function DashboardPage() {
                   <XAxis dataKey="stage" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={{ stroke: 'var(--line)' }} tickLine={false} tickMargin={12} />
                   <YAxis tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
                   <Tooltip cursor={{ fill: 'var(--accent-soft)' }} contentStyle={tooltipStyle} />
-                  <Bar dataKey="count" fill="url(#barGradient)" radius={[6, 6, 0, 0]} maxBarSize={64} isAnimationActive={!reduceMotion} animationDuration={260} animationEasing="ease-out" />
+                  <Bar dataKey="count" fill="url(#barGradient)" radius={[6, 6, 0, 0]} maxBarSize={64} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -206,17 +182,13 @@ export default function DashboardPage() {
       </section>
 
       <section className="page-section">
-        <SectionTitle
-          title={isAdmin ? 'Global System Overview' : 'Herd Operations Overview'}
-          subtitle="Quick system summary, workflow shortcuts, and latest recorded activity."
-        />
         <div className="dashboard-operations-grid">
           <Card className="dashboard-command-card">
             <div className="grid-admin-tiles dashboard-command-tiles">
               {[
-                { label: isAdmin ? 'Total Users' : 'My Account', value: isAdmin ? stats.total_users ?? 0 : 1, icon: Users, color: 'var(--indigo)' },
-                { label: 'Registered Animals', value: stats.total_animals, icon: PawPrint, color: 'var(--emerald)' },
-                { label: 'Sold / Marketed', value: stats.sold_animals, icon: ShieldCheck, color: 'var(--amber)' },
+                ...(isAdmin ? [{ label: 'Total Users', value: stats.total_users ?? 0, icon: Users, color: 'var(--indigo)' }] : []),
+                { label: 'New this month', value: stats.recent_registrations, icon: PawPrint, color: 'var(--emerald)' },
+                { label: 'Sold', value: stats.sold_animals, icon: ShieldCheck, color: 'var(--amber)' },
                 { label: 'Deceased', value: stats.deceased_animals, icon: HeartPulse, color: 'var(--rose)' },
               ].map((item) => (
                 <div key={item.label} className="dashboard-mini-card command-stat">
@@ -229,8 +201,7 @@ export default function DashboardPage() {
 
             <div className="dashboard-command-body">
               <div className="dashboard-mix-panel">
-                <span className="panel-kicker">Operational Mix</span>
-                <h3>Livestock status balance</h3>
+                <h3>Animal status</h3>
                 <div className="status-ring" style={{ '--ring-value': `${activePercent}%` } as CSSProperties}>
                   <div>
                     <strong>{activePercent}%</strong>
@@ -244,29 +215,8 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <div className="dashboard-footprint-panel">
-                <span className="panel-kicker">Tracking Panel</span>
-                <h3>System footprint</h3>
-                <div className="footprint-map">
-                  {footprintPoints.slice(0, 6).map((item, index) => (
-                    <span
-                      key={`${item.species}-${index}`}
-                      className="footprint-point"
-                      style={{
-                        left: `${18 + ((index * 23) % 68)}%`,
-                        top: `${24 + ((index * 31) % 58)}%`,
-                      }}
-                    >
-                      <i />
-                      <b>{item.species}</b>
-                    </span>
-                  ))}
-                </div>
-              </div>
-
               <div className="dashboard-actions-panel">
-                <span className="panel-kicker">Quick Actions</span>
-                <h3>Common workflows</h3>
+                <h3>Quick actions</h3>
                 <div className="workflow-list">
                   {quickActions.map((action) => (
                     <Link key={action.label} to={action.to} className="workflow-link">
@@ -277,21 +227,6 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <div className="dashboard-snapshot-panel">
-                {[
-                  { label: 'new registrations this month', value: stats.recent_registrations, icon: TrendingUp },
-                  { label: 'health alert load across registered animals', value: `${stats.total_animals ? Math.round((stats.health_alerts / stats.total_animals) * 100) : 0}%`, icon: AlertTriangle },
-                  { label: 'animals remain traceable in active registry', value: stats.active_animals, icon: ShieldCheck },
-                ].map((item) => (
-                  <div key={item.label} className="snapshot-row">
-                    <item.icon size={17} />
-                    <div>
-                      <strong>{item.value}</strong>
-                      <span>{item.label}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
           </Card>
 
@@ -330,11 +265,10 @@ export default function DashboardPage() {
         <Card>
           <SectionTitle
             icon={<HeartPulse size={20} style={{ color: 'var(--rose)' }} />}
-            title="Health Records Trend"
-            subtitle="Monthly trend for health-related livestock records."
+            title="Health records"
           />
           {healthData && healthData.monthly_records.length > 0 ? (
-            <ResponsiveContainer width="100%" height={340}>
+            <ResponsiveContainer width="100%" height={260}>
               <AreaChart data={healthData.monthly_records} margin={{ top: 8, right: 10, left: -22, bottom: 0 }}>
                 <defs>
                   <linearGradient id="healthGradient" x1="0" y1="0" x2="0" y2="1">
@@ -346,7 +280,7 @@ export default function DashboardPage() {
                 <XAxis dataKey="month" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={{ stroke: 'var(--line)' }} tickLine={false} tickMargin={12} />
                 <YAxis tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Area type="monotone" dataKey="count" stroke="var(--emerald)" fill="url(#healthGradient)" strokeWidth={2} isAnimationActive={!reduceMotion} animationDuration={260} animationEasing="ease-out" />
+                <Area type="monotone" dataKey="count" stroke="var(--emerald)" fill="url(#healthGradient)" strokeWidth={2} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           ) : (

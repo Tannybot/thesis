@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Syringe, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import api from '@/lib/api';
 import type { Vaccination, Animal } from '@/types';
 import PageSkeleton from '@/components/ui/PageSkeleton';
@@ -10,10 +10,12 @@ export default function VaccinationsPage() {
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => { loadData(); }, []);
 
   async function loadData() {
+    setError('');
     try {
       const animalsRes = await api.get('/animals/', { params: { per_page: 100 } });
       setAnimals(animalsRes.data.animals);
@@ -24,7 +26,7 @@ export default function VaccinationsPage() {
       }
       allVacc.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       setVaccinations(allVacc);
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); setError('Could not load vaccinations.'); }
     finally { setLoading(false); }
   }
 
@@ -32,14 +34,14 @@ export default function VaccinationsPage() {
     <div className="page-shell">
       <div className="page-toolbar">
         <div className="page-header">
-          <span className="page-eyebrow"><Syringe size={14} /> Immunization Schedule</span>
           <h1 className="page-title">Vaccinations</h1>
-          <p className="page-subtitle">Vaccination records and upcoming schedules</p>
         </div>
         <button className="btn btn-primary page-toolbar-action" onClick={() => setShowModal(true)} id="add-vaccination-btn">
           <Plus size={18} /> Log Vaccination
         </button>
       </div>
+
+      {error && <div className="form-error" role="alert">{error}</div>}
 
       {loading ? (
         <PageSkeleton />
@@ -80,9 +82,11 @@ function AddVaccinationModal({ animals, onClose, onCreated }: { animals: Animal[
     next_due_date: '', administered_by: '', notes: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError('');
     setSubmitting(true);
     try {
       await api.post('/vaccinations/', {
@@ -90,7 +94,7 @@ function AddVaccinationModal({ animals, onClose, onCreated }: { animals: Animal[
         next_due_date: form.next_due_date || null,
       });
       onCreated();
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); setError('Could not save vaccination.'); }
     finally { setSubmitting(false); }
   }
 
@@ -102,6 +106,7 @@ function AddVaccinationModal({ animals, onClose, onCreated }: { animals: Animal[
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body space-y-4">
+            {error && <div className="form-error" role="alert">{error}</div>}
             <div><label className="input-label">Animal *</label>
               <select className="input-field" value={form.animal_id} onChange={(e) => setForm({ ...form, animal_id: e.target.value })} required>
                 <option value="">Select animal...</option>

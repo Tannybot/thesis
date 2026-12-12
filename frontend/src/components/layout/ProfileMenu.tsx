@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import {
-  Bell,
   Camera,
   ChevronDown,
   HelpCircle,
@@ -24,10 +23,24 @@ export default function ProfileMenu() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
-  const [panel, setPanel] = useState<'profile' | 'settings' | 'notifications' | 'help' | null>(null);
-  const [photo, setPhoto] = useState<string | null>(() => localStorage.getItem('herdscan-profile-photo'));
+  const [panel, setPanel] = useState<'profile' | 'settings' | 'help' | null>(null);
+  const [photo, setPhoto] = useState<string | null>(() =>
+    user ? localStorage.getItem(`herdscan-profile-photo-${user.id}`) || localStorage.getItem('herdscan-profile-photo') : null
+  );
+  const [photoError, setPhotoError] = useState('');
   const menuRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoKey = user ? `herdscan-profile-photo-${user.id}` : null;
+
+  useEffect(() => {
+    if (!photoKey) return;
+    const previous = localStorage.getItem('herdscan-profile-photo');
+    localStorage.removeItem('herdscan-profile-photo');
+    if (previous && !localStorage.getItem(photoKey)) {
+      try { localStorage.setItem(photoKey, previous); }
+      catch { localStorage.setItem('herdscan-profile-photo', previous); }
+    }
+  }, [photoKey]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -43,21 +56,42 @@ export default function ProfileMenu() {
     return () => document.removeEventListener('mousedown', closeOnOutside);
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
+
   function toggleTheme() {
     setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
   }
 
   function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file || !photoKey) return;
+    setPhotoError('');
+    if (file.size > 1_000_000) {
+      setPhotoError('Choose an image under 1 MB.');
+      event.target.value = '';
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = () => {
       const value = String(reader.result);
-      setPhoto(value);
-      localStorage.setItem('herdscan-profile-photo', value);
+      try {
+        localStorage.setItem(photoKey, value);
+        setPhoto(value);
+      } catch {
+        setPhotoError('Could not save photo on this device.');
+      }
     };
+    reader.onerror = () => setPhotoError('Could not read the selected image.');
     reader.readAsDataURL(file);
+    event.target.value = '';
   }
 
   const initial = user?.full_name?.charAt(0).toUpperCase() || 'H';
@@ -92,13 +126,7 @@ export default function ProfileMenu() {
 
           <div className="profile-menu-list">
             <button type="button" onClick={() => setPanel(panel === 'profile' ? null : 'profile')}><UserCircle size={17} /> View Profile</button>
-            <button type="button" onClick={() => fileInputRef.current?.click()}><Camera size={17} /> Change Photo</button>
             <button type="button" onClick={() => setPanel(panel === 'settings' ? null : 'settings')}><Settings size={17} /> Account Settings</button>
-            <button type="button" onClick={toggleTheme}>
-              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-              {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-            </button>
-            <button type="button" onClick={() => setPanel(panel === 'notifications' ? null : 'notifications')}><Bell size={17} /> Notifications</button>
             <button type="button" onClick={() => setPanel(panel === 'help' ? null : 'help')}><HelpCircle size={17} /> Help / Support</button>
           </div>
 
@@ -123,19 +151,19 @@ export default function ProfileMenu() {
               {panel === 'settings' && (
                 <>
                   <strong>Account Settings</strong>
-                  <span>Theme and profile photo preferences are saved on this browser.</span>
-                </>
-              )}
-              {panel === 'notifications' && (
-                <>
-                  <strong>Notifications</strong>
-                  <span>Use the bell in the header to review health alerts, vaccinations, and recent activity.</span>
+                  <button type="button" onClick={toggleTheme}>
+                    {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+                    {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+                  </button>
+                  <button type="button" onClick={() => fileInputRef.current?.click()}><Camera size={17} /> Change Photo</button>
+                  {photoError && <span role="alert">{photoError}</span>}
+                  <span>Preferences are saved on this device.</span>
                 </>
               )}
               {panel === 'help' && (
                 <>
                   <strong>Help / Support</strong>
-                  <span>Contact your HerdScan administrator for account access, role changes, or deployment support.</span>
+                  <span>Contact your administrator for account or access help.</span>
                 </>
               )}
             </div>

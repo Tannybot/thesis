@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AxiosError } from 'axios';
-import { Activity, CheckCircle2, Eye, EyeOff, LogIn, QrCode, ShieldCheck, Target } from 'lucide-react';
+import { Eye, EyeOff, LogIn, Target } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import AppLogo from '@/components/ui/AppLogo';
 
@@ -13,6 +13,7 @@ function getErrorMessage(error: unknown) {
     }
     if (!error.response) return 'Cannot reach the backend API. Please try again shortly.';
   }
+  if (error instanceof Error && error.message.startsWith('Unable to load your account')) return error.message;
   return 'Login failed. Please try again.';
 }
 
@@ -20,6 +21,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { login } = useAuth();
@@ -32,7 +34,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login(email, password);
+      await login(email, password, remember);
       const from = location.state?.from || '/';
       navigate(from);
     } catch (err) {
@@ -45,59 +47,16 @@ export default function LoginPage() {
   return (
     <div className="auth-screen login-screen">
       <section className="auth-hero">
-        <div className="login-field-map" aria-hidden="true">
-          <span className="field-line field-line-a" />
-          <span className="field-line field-line-b" />
-          <span className="field-line field-line-c" />
-          <span className="field-node field-node-a" />
-          <span className="field-node field-node-b" />
-          <span className="field-node field-node-c" />
-        </div>
-
         <div className="flex items-center gap-3">
           <div className="brand-mark"><AppLogo /></div>
           <div>
             <h1 className="brand-title">HerdScan</h1>
           </div>
         </div>
-
         <div className="max-w-3xl">
-          <span className="page-eyebrow"><ShieldCheck size={14} /> QR-based monitoring platform</span>
-          <h2 className="hero-title mt-4">A clean command center for every animal record.</h2>
-          <p className="hero-copy">
-            Monitor identity, health, treatments, vaccination schedules, and movement logs with a secure
-            dashboard built for academic and field operations.
-          </p>
-          <div className="auth-feature-grid">
-            <div className="auth-feature">
-              <ShieldCheck size={22} style={{ color: 'var(--emerald)' }} />
-              <p className="text-sm font-bold text-white mt-3">Verified traceability</p>
-              <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>QR-backed animal histories from registration to movement.</p>
-            </div>
-            <div className="auth-feature">
-              <Activity size={22} style={{ color: 'var(--cyan)' }} />
-              <p className="text-sm font-bold text-white mt-3">Operational insight</p>
-              <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>Health and growth signals presented with dashboard clarity.</p>
-            </div>
-          </div>
+          <h2 className="hero-title">Livestock records, together.</h2>
+          <p className="hero-copy">Identity, health, and traceability in one place.</p>
         </div>
-
-        <div className="login-signal-card login-signal-card-primary" aria-hidden="true">
-          <QrCode size={22} />
-          <div>
-            <span>Scan verified</span>
-            <strong>LV-CATTL-2026</strong>
-          </div>
-        </div>
-        <div className="login-signal-card login-signal-card-secondary" aria-hidden="true">
-          <CheckCircle2 size={20} />
-          <div>
-            <span>Record status</span>
-            <strong>Traceable</strong>
-          </div>
-        </div>
-
-        <p className="text-sm" style={{ color: 'rgba(244, 251, 247, 0.55)' }}>HerdScan 2026</p>
       </section>
 
       <section className="auth-panel">
@@ -108,8 +67,7 @@ export default function LoginPage() {
           </div>
 
           <div className="login-form-intro">
-            <span className="page-eyebrow">Secure access</span>
-            <p className="mt-3" style={{ color: 'var(--muted)' }}>Sign in to manage livestock records and traceability workflows.</p>
+            <h2 className="auth-form-title">Sign in</h2>
           </div>
 
           {error && (
@@ -126,7 +84,7 @@ export default function LoginPage() {
                 id="email-input"
                 type="email"
                 className="input-field"
-                placeholder="Enter your Username"
+                placeholder="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -160,10 +118,10 @@ export default function LoginPage() {
 
             <div className="login-options flex items-center justify-between gap-4 pt-1">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" className="w-4 h-4 rounded" style={{ accentColor: 'var(--emerald)' }} />
+                <input type="checkbox" className="w-4 h-4 rounded" style={{ accentColor: 'var(--emerald)' }} checked={remember} onChange={(event) => setRemember(event.target.checked)} />
                 <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>Remember me</span>
               </label>
-              <a href="#" className="text-sm font-bold" style={{ color: 'var(--cyan)' }}>Forgot password?</a>
+              <span className="text-sm" style={{ color: 'var(--muted)' }}>Password help: contact your administrator</span>
             </div>
 
             <button type="submit" className="btn btn-primary w-full" disabled={isSubmitting} id="login-submit">

@@ -3,6 +3,7 @@ import { useState, useEffect, type ReactNode } from 'react';
 import api from '@/lib/api';
 import type { User } from '@/types';
 import { AuthContext } from './authContext';
+import { clearAuthTokens, getAccessToken, saveAuthTokens } from '@/lib/authTokens';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -10,9 +11,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Load user on mount if token exists
   useEffect(() => {
-    const token = localStorage.getItem('access_token');
+    const token = getAccessToken();
     if (token) {
-      fetchUser();
+      void fetchUser().catch(() => undefined);
     } else {
       setIsLoading(false);
     }
@@ -23,17 +24,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await api.get('/auth/me');
       setUser(res.data);
     } catch {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
+      clearAuthTokens();
+      setUser(null);
+      throw new Error('Unable to load your account. Please sign in again.');
     } finally {
       setIsLoading(false);
     }
   }
 
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string, remember: boolean) {
     const res = await api.post('/auth/login', { email, password });
-    localStorage.setItem('access_token', res.data.access_token);
-    localStorage.setItem('refresh_token', res.data.refresh_token);
+    saveAuthTokens(res.data.access_token, res.data.refresh_token, remember);
     await fetchUser();
   }
 
@@ -47,8 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
+    clearAuthTokens();
     setUser(null);
   }
 

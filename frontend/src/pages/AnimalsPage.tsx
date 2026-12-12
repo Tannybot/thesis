@@ -43,6 +43,7 @@ export default function AnimalsPage() {
 
   const loadAnimals = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const params: { page: number; per_page: number; search?: string; species?: string; status?: string } = { page, per_page: 20 };
       if (appliedSearch) params.search = appliedSearch;
@@ -88,8 +89,8 @@ export default function AnimalsPage() {
     setDeletingId(animal.id);
     try {
       await api.delete(`/animals/${animal.id}`);
-      setAnimals((current) => current.filter((item) => item.id !== animal.id));
-      setTotal((current) => Math.max(0, current - 1));
+      if (animals.length === 1 && page > 1) setPage(page - 1);
+      else await loadAnimals();
       setNotice('Animal deleted successfully.');
     } catch (err: unknown) {
       setError(requestError(err, 'Failed to delete animal.'));
@@ -104,15 +105,16 @@ export default function AnimalsPage() {
     )));
     setAnimalToRename(null);
     setNotice('Animal renamed successfully.');
+    if (page > 1) setPage(1);
+    else void loadAnimals();
   }
 
   return (
     <div className="page-shell">
       <div className="page-toolbar">
         <div className="page-header">
-          <span className="page-eyebrow"><Beef size={14} /> Animal Registry</span>
           <h1 className="page-title">Animals</h1>
-          <p className="page-subtitle">{total} registered livestock with QR-linked identity, health, and movement records.</p>
+          <p className="page-subtitle">{total} registered</p>
         </div>
         {!isAdmin && (
           <button className="btn btn-primary page-toolbar-action" onClick={() => setShowCreateModal(true)} id="register-animal-btn">

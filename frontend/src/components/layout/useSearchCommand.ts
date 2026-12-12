@@ -29,6 +29,7 @@ export function useSearchCommand(query: string, isAdmin: boolean) {
   const debouncedQuery = useDebouncedValue(query, 300);
   const [results, setResults] = useState<SearchableItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     const cleanQuery = normalizeSearch(debouncedQuery);
@@ -37,11 +38,13 @@ export function useSearchCommand(query: string, isAdmin: boolean) {
     async function runSearch() {
       if (!cleanQuery) {
         setResults([]);
+        setError(false);
         setLoading(false);
         return;
       }
 
       setLoading(true);
+      setError(false);
       try {
         const animalsRes = await api.get('/animals/', { params: { search: cleanQuery, per_page: 40 } });
         const animals: Animal[] = animalsRes.data.animals || [];
@@ -123,16 +126,21 @@ export function useSearchCommand(query: string, isAdmin: boolean) {
 
         const filtered = uniqueResults(items).filter((item) => searchItemMatches(item, cleanQuery)).slice(0, 12);
         if (!cancelled) setResults(filtered);
+      } catch {
+        if (!cancelled) {
+          setResults([]);
+          setError(true);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
 
-    runSearch();
+    void runSearch();
     return () => {
       cancelled = true;
     };
   }, [debouncedQuery, isAdmin]);
 
-  return { results, loading };
+  return { results, loading, error };
 }
