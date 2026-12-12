@@ -2,7 +2,6 @@ import { Suspense, useState } from 'react';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import Sidebar from './Sidebar';
-import AIAssistant from './AIAssistant';
 import NotificationCenter from './NotificationCenter';
 import ProfileMenu from './ProfileMenu';
 import SearchCommand from './SearchCommand';
@@ -41,7 +40,6 @@ export default function AppLayout() {
           <Suspense fallback={<PageSkeleton />}><Outlet /></Suspense>
         </main>
       </div>
-      <AIAssistant />
     </div>
   );
 }

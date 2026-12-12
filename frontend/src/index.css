@@ -1828,137 +1828,6 @@ textarea.input-field {
   animation: slideUp 0.36s ease both;
 }
 
-.ai-assistant {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  z-index: 55;
-}
-
-.ai-fab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 76px;
-  height: 52px;
-  padding: 0 18px;
-  color: #06231a;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--emerald), var(--cyan));
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.14), 0 0 0 6px rgba(52, 211, 153, 0.04);
-  font-weight: 700;
-}
-
-.ai-panel {
-  width: min(400px, calc(100vw - 32px));
-  height: min(620px, calc(100vh - 104px));
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.035)),
-    rgba(12, 24, 22, 0.98);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.24);
-  backdrop-filter: blur(16px);
-}
-
-.ai-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.ai-panel-header h2 {
-  overflow: hidden;
-  color: #fff;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.18;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ai-panel-header p {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ai-avatar {
-  width: 40px;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  color: #06231a;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--emerald), var(--cyan));
-}
-
-.ai-close {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-}
-
-.ai-messages {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 16px;
-}
-
-.ai-message {
-  max-width: 88%;
-  padding: 11px 13px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.68;
-  white-space: pre-line;
-}
-
-.ai-message.assistant {
-  align-self: flex-start;
-  color: rgba(244, 251, 247, 0.86);
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.ai-message.user {
-  align-self: flex-end;
-  color: #06231a;
-  border-color: rgba(52, 211, 153, 0.3);
-  background: linear-gradient(135deg, rgba(47, 191, 113, 0.94), rgba(132, 204, 22, 0.88));
-}
-
-.ai-input-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  padding: 14px;
-  border-top: 1px solid var(--line);
-}
-
-.ai-send {
-  width: 46px;
-  min-width: 46px;
-  padding: 0;
-}
-
 .grid-stat-tiles,
 .grid-charts,
 .grid-admin-row,
@@ -2888,7 +2757,6 @@ textarea.input-field {
 .section-subtitle,
 .hero-copy,
 .activity-copy,
-.ai-message,
 .notification-details,
 .profile-detail-panel,
 .animal-card-species,
@@ -2907,7 +2775,6 @@ textarea.input-field {
 }
 
 .notification-header h2,
-.ai-panel-header h2,
 .card-title,
 .dashboard-mix-panel h3,
 .dashboard-footprint-panel h3,
@@ -3086,7 +2953,6 @@ textarea.input-field {
 :root[data-theme='light'] .notification-copy strong,
 :root[data-theme='light'] .profile-name,
 :root[data-theme='light'] .profile-trigger-copy span,
-:root[data-theme='light'] .ai-panel-header h2,
 :root[data-theme='light'] .text-white {
   color: var(--text) !important;
 }
@@ -3106,7 +2972,6 @@ textarea.input-field {
 :root[data-theme='light'] .notification-details,
 :root[data-theme='light'] .profile-email,
 :root[data-theme='light'] .profile-trigger-copy small,
-:root[data-theme='light'] .ai-panel-header p,
 :root[data-theme='light'] .movement-date,
 :root[data-theme='light'] .movement-meta,
 :root[data-theme='light'] .movement-buyer p,
@@ -3122,7 +2987,6 @@ textarea.input-field {
 :root[data-theme='light'] .stat-card-icon,
 :root[data-theme='light'] .animal-icon,
 :root[data-theme='light'] .animal-detail-icon,
-:root[data-theme='light'] .ai-avatar,
 :root[data-theme='light'] .search-result-icon {
   color: #06231a;
   box-shadow: none;
@@ -3160,7 +3024,6 @@ textarea.input-field {
 :root[data-theme='light'] .search-command-panel,
 :root[data-theme='light'] .notification-panel,
 :root[data-theme='light'] .profile-dropdown,
-:root[data-theme='light'] .ai-panel,
 :root[data-theme='light'] .modal-content {
   color: var(--text);
   border-color: rgba(28, 59, 43, 0.12);

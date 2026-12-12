@@ -68,8 +68,6 @@ def _path_group(path: str) -> str:
         return "auth-login"
     if path.startswith("/api/auth/register"):
         return "auth-register"
-    if path.startswith("/api/ai"):
-        return "ai"
     if path.startswith("/api/qr-codes") or path.startswith("/api/trace"):
         return "qr"
     if path.startswith("/api/dashboard"):
@@ -118,7 +116,7 @@ def _rules_for_request(request: Request, ip: str) -> list[RateLimitRule]:
             window_seconds=60,
             key=lambda _request, client_ip: f"register:{client_ip}",
         ))
-    elif group in {"ai", "qr", "dashboard"}:
+    elif group in {"qr", "dashboard"}:
         rules.append(RateLimitRule(
             name=f"{group}-expensive",
             limit=settings.EXPENSIVE_RATE_LIMIT_PER_MINUTE,

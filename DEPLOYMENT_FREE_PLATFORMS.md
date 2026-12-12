@@ -97,10 +97,6 @@ REQUEST_TIMEOUT_SECONDS=30
 ACCOUNT_LOCKOUT_ATTEMPTS=5
 ACCOUNT_LOCKOUT_MINUTES=15
 WEB_CONCURRENCY=2
-AI_PROVIDER=ollama
-OLLAMA_BASE_URL=
-OLLAMA_MODEL=llama3.2:3b
-OLLAMA_TIMEOUT_SECONDS=60
 ```
 
 Generate `SECRET_KEY` locally:
@@ -190,7 +186,6 @@ flutter build ios --release --dart-define=API_BASE_URL=https://your-backend.onre
   - Admin monitors and reviews records.
   - Users register animals.
   - Backend blocks admin animal creation.
-- Ollama AI guardrails remain enabled. If no hosted Ollama service is configured, AI will report unavailable instead of exposing internals.
 
 ## 8. Deployment Validation Checklist
 
@@ -208,7 +203,6 @@ Verify after deployment:
 - QR scan opens `/trace/{animal_uid}` on Vercel.
 - Invalid QR token shows `Animal record not found`.
 - Health records and movement history display.
-- AI assistant refuses source/schema/secret/internal requests.
 - Mobile app can login and fetch animals using the Render backend URL.
 - Layout works on mobile browser sizes.
 

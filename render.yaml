@@ -31,11 +31,3 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
-      - key: AI_PROVIDER
-        value: ollama
-      - key: OLLAMA_BASE_URL
-        sync: false
-      - key: OLLAMA_MODEL
-        value: llama3.2:3b
-      - key: OLLAMA_TIMEOUT_SECONDS
-        value: 60

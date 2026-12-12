@@ -425,13 +425,7 @@ button { cursor: pointer; }
 .qr-fullscreen-panel { min-height: 0; max-height: 95dvh; overflow-y: auto; border-radius: var(--radius); }
 .qr-fullscreen-copy strong { color: var(--text); }
 
-/* Assistant and authentication */
-.ai-fab { min-height: 48px; height: 48px; color: #fff; border: 0; border-radius: var(--radius); background: var(--action); box-shadow: var(--shadow); }
-.ai-panel, :root[data-theme='light'] .ai-panel { border-color: var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); backdrop-filter: none; }
-.ai-avatar { color: var(--emerald); background: var(--accent-soft); border-radius: var(--radius-sm); }
-.ai-panel-header h2, :root[data-theme='light'] .ai-panel-header h2 { color: var(--text); }
-.ai-message.assistant { color: var(--text); background: var(--surface-subtle); }
-.ai-message.user { color: #fff; background: var(--action); border-color: var(--action); }
+/* Authentication */
 .auth-screen, .login-screen { background: var(--bg); grid-template-columns: minmax(0, 1fr) minmax(400px, .8fr); }
 .login-screen { overflow: visible; }
 .auth-hero { background: var(--bg-2); border-right: 1px solid var(--line); }
@@ -557,10 +551,6 @@ button { cursor: pointer; }
   .grid-animals { grid-template-columns: minmax(0, 1fr); }
   .grid-admin-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-command-body { grid-template-columns: minmax(0, 1fr); }
-  .ai-assistant { right: 12px; bottom: 12px; }
-  .ai-assistant:has(.ai-panel) { inset: 0; }
-  .ai-panel { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
-  .ai-input-row { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
   .search-command kbd { display: none; }
   .top-search input, .search-command-input { padding-right: 12px; }
   .search-command-panel { position: fixed; top: 68px; left: 12px; right: 12px; width: auto; max-height: calc(100dvh - 80px); }
@@ -579,8 +569,6 @@ button { cursor: pointer; }
   .login-options { gap: 8px; }
   .login-options label { white-space: nowrap; font-size: 12px; }
   .login-options > span { max-width: none; text-align: left; }
-  .ai-fab { width: 48px; min-width: 48px; padding: 0; }
-  .ai-fab span { display: none; }
 }
 @media (min-width: 1440px) {
   .dashboard-page .dashboard-command-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }

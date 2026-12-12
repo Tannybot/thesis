@@ -18,7 +18,7 @@ from app.middleware.security import SecurityMiddleware
 from app.models import *  # noqa: F401, F403 — import all models for table creation
 
 # Import all routers
-from app.routers import auth, users, animals, health_records, treatments, vaccinations, movements, qr_codes, dashboard, ai
+from app.routers import auth, users, animals, health_records, treatments, vaccinations, movements, qr_codes, dashboard
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -157,7 +157,6 @@ app.include_router(movements.router)
 app.include_router(qr_codes.router)
 app.include_router(qr_codes.trace_router)
 app.include_router(dashboard.router)
-app.include_router(ai.router)
 
 
 @app.get("/", tags=["Root"])

@@ -52,12 +52,6 @@ class Settings(BaseSettings):
     QR_BASE_URL: Optional[str] = None
     QR_CODE_BASE_URL: Optional[str] = None
 
-    # Local AI text generation
-    AI_PROVIDER: str = "ollama"
-    OLLAMA_BASE_URL: str = "http://localhost:11434"
-    OLLAMA_MODEL: str = "llama3.2:3b"
-    OLLAMA_TIMEOUT_SECONDS: int = 60
-
     @field_validator("DEBUG", mode="before")
     @classmethod
     def parse_debug_flag(cls, value):
