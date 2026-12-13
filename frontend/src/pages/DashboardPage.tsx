@@ -36,7 +36,7 @@ import MetricCard from '@/components/ui/MetricCard';
 import PageHeader from '@/components/ui/PageHeader';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 
-const COLORS = ['#08784d', '#579a71', '#3468a0', '#b17a21', '#60ad87', '#83b699'];
+const COLORS = ['var(--emerald)', 'var(--cyan)', 'var(--indigo)', 'var(--amber)', 'var(--rose)', 'var(--violet)'];
 
 const tooltipStyle = {
   background: 'var(--panel)',
@@ -111,12 +111,12 @@ export default function DashboardPage() {
   ];
   const statCards = isAdmin ? [
     { label: 'Total Animals', value: stats.total_animals, icon: PawPrint, tone: 'var(--emerald)', visual: 'livestock' as const },
-    { label: 'Active Animals', value: stats.active_animals, icon: ShieldCheck, tone: 'var(--emerald)', visual: 'verified' as const },
+    { label: 'Active Animals', value: stats.active_animals, icon: ShieldCheck, tone: 'var(--cyan)', visual: 'verified' as const },
     { label: 'Alerts & Due', value: pendingRecords, icon: AlertTriangle, tone: 'var(--amber)', visual: 'records' as const },
     { label: 'Recent Events', value: activities.length, icon: Activity, tone: 'var(--indigo)', visual: 'activity' as const },
   ] : [
     { label: 'My Animals', value: stats.total_animals, icon: PawPrint, tone: 'var(--emerald)', visual: 'livestock' as const },
-    { label: 'Active Livestock', value: stats.active_animals, icon: Activity, tone: 'var(--emerald)', visual: 'verified' as const },
+    { label: 'Active Livestock', value: stats.active_animals, icon: Activity, tone: 'var(--cyan)', visual: 'verified' as const },
     { label: 'Health Alerts', value: stats.health_alerts, icon: AlertTriangle, tone: 'var(--amber)', visual: 'records' as const },
     { label: 'Due Vaccinations', value: stats.upcoming_vaccinations, icon: Syringe, tone: 'var(--rose)', visual: 'activity' as const },
   ];
@@ -171,8 +171,8 @@ export default function DashboardPage() {
                 <BarChart data={stats.growth_stage_breakdown} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
                   <defs>
                     <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--emerald)" stopOpacity={1} />
-                      <stop offset="100%" stopColor="var(--emerald)" stopOpacity={0.75} />
+                      <stop offset="0%" stopColor="var(--cyan)" stopOpacity={1} />
+                      <stop offset="100%" stopColor="var(--indigo)" stopOpacity={0.75} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
@@ -280,15 +280,15 @@ export default function DashboardPage() {
               <AreaChart data={healthData.monthly_records} margin={{ top: 8, right: 10, left: -22, bottom: 0 }}>
                 <defs>
                   <linearGradient id="healthGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--emerald)" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="var(--emerald)" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--cyan)" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="var(--cyan)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
                 <XAxis dataKey="month" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={{ stroke: 'var(--line)' }} tickLine={false} tickMargin={12} />
                 <YAxis tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Area type="monotone" dataKey="count" stroke="var(--emerald)" fill="url(#healthGradient)" strokeWidth={2} isAnimationActive={false} />
+                <Area type="monotone" dataKey="count" stroke="var(--cyan)" fill="url(#healthGradient)" strokeWidth={2} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           ) : (
