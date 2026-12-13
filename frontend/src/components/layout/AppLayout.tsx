@@ -1,11 +1,13 @@
 import { Suspense, useState } from 'react';
-import { Outlet, Navigate, useLocation } from 'react-router-dom';
+import { Link, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import Sidebar from './Sidebar';
 import NotificationCenter from './NotificationCenter';
 import ProfileMenu from './ProfileMenu';
 import SearchCommand from './SearchCommand';
+import TopNav from './TopNav';
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import AppLogo from '@/components/ui/AppLogo';
 
 export default function AppLayout() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -30,11 +32,16 @@ export default function AppLayout() {
       <Sidebar collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((current) => !current)} />
       <div className="app-main">
         <header className="app-header">
-          <SearchCommand />
-
-          <NotificationCenter />
-
-          <ProfileMenu />
+          <Link to="/" className="top-brand" aria-label="HerdScan overview">
+            <AppLogo />
+            <span>HerdScan</span>
+          </Link>
+          <TopNav />
+          <div className="top-tools">
+            <SearchCommand />
+            <NotificationCenter />
+            <ProfileMenu />
+          </div>
         </header>
 
         <main className="app-content" id="main-content" tabIndex={-1}>

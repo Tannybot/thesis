@@ -4,33 +4,14 @@ import {
   Activity,
   PanelLeftClose,
   PanelLeftOpen,
-  Heart,
-  LayoutDashboard,
   LogOut,
   Menu,
-  PawPrint,
-  Pill,
   ShieldCheck,
-  Syringe,
-  Truck,
-  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import AppLogo from '@/components/ui/AppLogo';
-
-const navItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/animals', label: 'Animals', icon: PawPrint },
-  { path: '/health-records', label: 'Health Records', icon: Heart },
-  { path: '/treatments', label: 'Treatments', icon: Pill },
-  { path: '/vaccinations', label: 'Vaccinations', icon: Syringe },
-  { path: '/supply-chain', label: 'Supply Chain', icon: Truck },
-];
-
-const adminItems = [
-  { path: '/users', label: 'User Management', icon: Users },
-];
+import { adminItems, navItems } from './navigation';
 
 export default function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; onToggleCollapsed: () => void }) {
   const { user, isAdmin, logout } = useAuth();
