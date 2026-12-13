@@ -4,8 +4,32 @@
   "framework": "vite",
   "rewrites": [
     {
-      "source": "^/api/(.*)$",
-      "destination": "https://livetrack-backend.onrender.com/api/$1"
+      "source": "/api/animals/",
+      "destination": "https://livetrack-backend.onrender.com/api/animals/"
+    },
+    {
+      "source": "/api/users/",
+      "destination": "https://livetrack-backend.onrender.com/api/users/"
+    },
+    {
+      "source": "/api/health-records/",
+      "destination": "https://livetrack-backend.onrender.com/api/health-records/"
+    },
+    {
+      "source": "/api/treatments/",
+      "destination": "https://livetrack-backend.onrender.com/api/treatments/"
+    },
+    {
+      "source": "/api/vaccinations/",
+      "destination": "https://livetrack-backend.onrender.com/api/vaccinations/"
+    },
+    {
+      "source": "/api/movements/",
+      "destination": "https://livetrack-backend.onrender.com/api/movements/"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://livetrack-backend.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
