@@ -58,8 +58,8 @@ class _AnimalProfileScreenState extends State<AnimalProfileScreen> with SingleTi
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [const Color(0xFF1E293B), const Color(0xFF0F172A)],
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
               ),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: const Color(0xFF334155)),

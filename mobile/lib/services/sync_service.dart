@@ -1,5 +1,6 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'api_service.dart';
 
 /// Sync service — handles offline data and syncs when online.
@@ -17,8 +18,10 @@ class SyncService {
 
   /// Save a record locally for later sync
   Future<void> saveForSync(String type, Map<String, dynamic> data) async {
-    final key = '${type}_${DateTime.now().millisecondsSinceEpoch}';
-    await _pendingBox.put(key, {
+    if (type != 'health_record') {
+      throw UnsupportedError('Unsupported offline record type: $type');
+    }
+    await _pendingBox.add({
       'type': type,
       'data': data,
       'timestamp': DateTime.now().toIso8601String(),
@@ -55,7 +58,8 @@ class SyncService {
           case 'health_record':
             await _api.createHealthRecord(data);
             break;
-          // Add more types as needed
+          default:
+            throw UnsupportedError('Unsupported offline record type: $type');
         }
 
         // Mark as synced
@@ -64,7 +68,7 @@ class SyncService {
         syncedCount++;
       } catch (e) {
         // Skip failed records, will retry next time
-        print('Sync failed for $key: $e');
+        debugPrint('Sync failed for pending record $key: $e');
       }
     }
 

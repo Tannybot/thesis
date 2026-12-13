@@ -6,7 +6,7 @@ from typing import Optional
 
 class VaccinationCreate(BaseModel):
     animal_id: int
-    vaccine_name: str
+    vaccine_name: str = Field(..., min_length=1)
     batch_number: Optional[str] = None
     vaccination_date: date
     next_due_date: Optional[date] = None

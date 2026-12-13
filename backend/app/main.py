@@ -40,16 +40,18 @@ def ensure_security_columns() -> None:
             statements.append("ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_login_attempts INTEGER NOT NULL DEFAULT 0")
         else:
             statements.append("ALTER TABLE users ADD COLUMN failed_login_attempts INTEGER NOT NULL DEFAULT 0")
+    if "token_version" not in columns:
+        statements.append(f"ALTER TABLE users ADD COLUMN {'IF NOT EXISTS ' if dialect == 'postgresql' else ''}token_version INTEGER NOT NULL DEFAULT 0")
     if "locked_until" not in columns:
         if dialect == "postgresql":
             statements.append("ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMP WITH TIME ZONE")
         else:
             statements.append("ALTER TABLE users ADD COLUMN locked_until DATETIME")
     if "reset_token_hash" not in columns:
-        statements.append("ALTER TABLE users ADD COLUMN reset_token_hash VARCHAR(64)")
+        statements.append(f"ALTER TABLE users ADD COLUMN {'IF NOT EXISTS ' if dialect == 'postgresql' else ''}reset_token_hash VARCHAR(64)")
     if "reset_token_expires_at" not in columns:
         if dialect == "postgresql":
-            statements.append("ALTER TABLE users ADD COLUMN reset_token_expires_at TIMESTAMP WITH TIME ZONE")
+            statements.append("ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_token_expires_at TIMESTAMP WITH TIME ZONE")
         else:
             statements.append("ALTER TABLE users ADD COLUMN reset_token_expires_at DATETIME")
 
@@ -92,7 +94,13 @@ async def lifespan(app: FastAPI):
         db.flush()
 
         admin = db.query(User).filter(User.email == settings.DEFAULT_ADMIN_EMAIL).first()
-        if not admin:
+        any_admin = db.query(User).filter(User.role_id == admin_role.id).first()
+        safe_admin_password = bool(settings.DEFAULT_ADMIN_PASSWORD and settings.DEFAULT_ADMIN_PASSWORD != "admin123")
+        if not admin and any_admin:
+            logger.info("An administrator already exists; skipping initial admin seed")
+        elif not admin and not safe_admin_password:
+            logger.error("Initial admin was not created: set DEFAULT_ADMIN_PASSWORD to a unique value")
+        elif not admin:
             admin = User(
                 email=settings.DEFAULT_ADMIN_EMAIL,
                 full_name=settings.DEFAULT_ADMIN_NAME,
@@ -101,14 +109,10 @@ async def lifespan(app: FastAPI):
                 is_active=True,
             )
             db.add(admin)
-        else:
-            admin.role_id = admin_role.id
-            admin.is_active = True
-            if settings.RESET_DEFAULT_ADMIN_PASSWORD:
-                admin.hashed_password = hash_password(settings.DEFAULT_ADMIN_PASSWORD)
+        elif settings.RESET_DEFAULT_ADMIN_PASSWORD and safe_admin_password:
+            admin.hashed_password = hash_password(settings.DEFAULT_ADMIN_PASSWORD)
 
-        if db.new or db.dirty:
-            db.commit()
+        db.commit()
     finally:
         db.close()
 

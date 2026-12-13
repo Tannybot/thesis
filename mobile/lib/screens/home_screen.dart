@@ -18,6 +18,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<AnimalModel> _animals = [];
   bool _isLoading = true;
+  String? _loadError;
   Map<String, dynamic> _stats = {};
 
   @override
@@ -27,15 +28,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() { _isLoading = true; });
+    setState(() { _isLoading = true; _loadError = null; });
     try {
       final api = ApiService();
-      final animalsJson = await api.getAnimals(perPage: 50);
+      final animalsJson = await api.getAllAnimals();
       _animals = animalsJson.map((j) => AnimalModel.fromJson(j)).toList();
       _stats = await api.getDashboardStats();
     } catch (e) {
       // Offline — show cached data if available
       debugPrint('Failed to load data: $e');
+      _loadError = 'Could not load the latest data. Pull down to retry.';
     }
     if (mounted) setState(() { _isLoading = false; });
   }
@@ -60,7 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('LiveTrack', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('HerdScan', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             icon: const Icon(Icons.sync),
@@ -82,6 +84,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ? const Center(child: CircularProgressIndicator())
             : CustomScrollView(
                 slivers: [
+                  if (_loadError != null)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(_loadError!, style: const TextStyle(color: Color(0xFFEF4444))),
+                      ),
+                    ),
                   // Stats cards
                   SliverToBoxAdapter(
                     child: Padding(
@@ -138,6 +147,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
 
+                  if (_animals.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: Text('No animals found.')),
+                      ),
+                    ),
+
                   const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
                 ],
               ),
@@ -148,17 +165,17 @@ class _HomeScreenState extends State<HomeScreen> {
         onPressed: () async {
           final result = await Navigator.push<String>(context,
             MaterialPageRoute(builder: (_) => const ScannerScreen()));
-          if (result != null && mounted) {
+          if (result != null && context.mounted) {
             // Navigate to animal profile after scan
             try {
               final api = ApiService();
               final animalData = await api.getAnimalByUid(result);
-              if (mounted) {
+              if (context.mounted) {
                 Navigator.push(context,
                   MaterialPageRoute(builder: (_) => AnimalProfileScreen(animalData: animalData)));
               }
             } catch (e) {
-              if (mounted) {
+              if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Animal not found: $result'),
                     backgroundColor: const Color(0xFFEF4444)),
@@ -235,7 +252,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _getStatusColor(animal.status).withOpacity(0.15),
+                    color: _getStatusColor(animal.status).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(animal.status,

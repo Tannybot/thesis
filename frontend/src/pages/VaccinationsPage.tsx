@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import api from '@/lib/api';
-import type { Vaccination, Animal } from '@/types';
+import { loadAllAnimals } from '@/lib/animals';
+import type { Vaccination, Animal, RecordPage } from '@/types';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import Dialog from '@/components/ui/Dialog';
+import RecordPagination from '@/components/ui/RecordPagination';
+
+const PAGE_SIZE = 50;
 
 export default function VaccinationsPage() {
   const [vaccinations, setVaccinations] = useState<Vaccination[]>([]);
@@ -11,24 +15,24 @@ export default function VaccinationsPage() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  useEffect(() => { loadData(); }, []);
-
-  async function loadData() {
+  const loadData = useCallback(async (targetPage = page) => {
     setError('');
+    setLoading(true);
     try {
-      const animalsRes = await api.get('/animals/', { params: { per_page: 100 } });
-      setAnimals(animalsRes.data.animals);
-      const allVacc: Vaccination[] = [];
-      for (const a of animalsRes.data.animals) {
-        const res = await api.get(`/vaccinations/animal/${a.id}`);
-        allVacc.push(...res.data);
-      }
-      allVacc.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-      setVaccinations(allVacc);
+      const [allAnimals, vaccinationsRes] = await Promise.all([
+        loadAllAnimals(), api.get<RecordPage<Vaccination>>('/vaccinations/', { params: { page: targetPage, per_page: PAGE_SIZE } }),
+      ]);
+      setAnimals(allAnimals);
+      setVaccinations(vaccinationsRes.data.records);
+      setTotal(vaccinationsRes.data.total);
     } catch (err) { console.error(err); setError('Could not load vaccinations.'); }
     finally { setLoading(false); }
-  }
+  }, [page]);
+
+  useEffect(() => { void loadData(); }, [loadData]);
 
   return (
     <div className="page-shell">
@@ -69,8 +73,10 @@ export default function VaccinationsPage() {
         </div>
       )}
 
+      {!loading && !error && <RecordPagination page={page} total={total} perPage={PAGE_SIZE} onChange={setPage} />}
+
       {showModal && (
-        <AddVaccinationModal animals={animals} onClose={() => setShowModal(false)} onCreated={() => { setShowModal(false); loadData(); }} />
+        <AddVaccinationModal animals={animals} onClose={() => setShowModal(false)} onCreated={() => { setShowModal(false); if (page === 1) void loadData(1); else setPage(1); }} />
       )}
     </div>
   );

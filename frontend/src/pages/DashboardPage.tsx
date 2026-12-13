@@ -54,12 +54,17 @@ export default function DashboardPage() {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [healthError, setHealthError] = useState('');
+  const [activityError, setActivityError] = useState('');
 
   useEffect(() => {
     loadDashboard();
   }, []);
 
   async function loadDashboard() {
+    setError('');
+    setHealthError('');
+    setActivityError('');
     try {
       const [statsRes, healthRes, activityRes] = await Promise.allSettled([
         api.get<DashboardStats>('/dashboard/stats'),
@@ -69,9 +74,12 @@ export default function DashboardPage() {
       if (statsRes.status === 'fulfilled') setStats(statsRes.value.data);
       else setError('Could not load dashboard statistics. Please try again later.');
       if (healthRes.status === 'fulfilled') setHealthData(healthRes.value.data);
+      else setHealthError('Could not load health records.');
       if (activityRes.status === 'fulfilled') setActivities(activityRes.value.data);
+      else setActivityError('Could not load recent activity.');
     } catch (err) {
       console.error('Failed to load dashboard', err);
+      setError('Could not load the dashboard. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -233,7 +241,7 @@ export default function DashboardPage() {
           <Card className="dashboard-activity-card">
             <SectionTitle icon={<Activity size={20} style={{ color: 'var(--emerald)' }} />} title="Recent Activity" />
             <div className="activity-list activity-list-tall">
-              {activities.length > 0 ? (
+              {activityError ? <div className="empty-state" role="alert">{activityError}</div> : activities.length > 0 ? (
                 activities.slice(0, 10).map((activity, i) => (
                   <div key={i} className="activity-row">
                     <span
@@ -267,7 +275,7 @@ export default function DashboardPage() {
             icon={<HeartPulse size={20} style={{ color: 'var(--rose)' }} />}
             title="Health records"
           />
-          {healthData && healthData.monthly_records.length > 0 ? (
+          {healthError ? <div className="empty-state" role="alert">{healthError}</div> : healthData && healthData.monthly_records.length > 0 ? (
             <ResponsiveContainer width="100%" height={260}>
               <AreaChart data={healthData.monthly_records} margin={{ top: 8, right: 10, left: -22, bottom: 0 }}>
                 <defs>

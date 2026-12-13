@@ -20,7 +20,7 @@ class AnimalCreate(AnimalBase):
 
 
 class AnimalBatchCreate(BaseModel):
-    animals: list[AnimalCreate]
+    animals: list[AnimalCreate] = Field(..., min_length=1, max_length=100)
 
 
 class AnimalUpdate(BaseModel):

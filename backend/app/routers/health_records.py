@@ -1,14 +1,30 @@
 """Health Records router."""
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.models.health_record import HealthRecord
 from app.models.animal import Animal
 from app.models.user import User
 from app.schemas.health_record import HealthRecordCreate, HealthRecordUpdate, HealthRecordResponse
-from app.middleware.auth import get_current_user
+from app.schemas.page import RecordPage
+from app.middleware.auth import get_current_user, require_animal_access
 
 router = APIRouter(prefix="/api/health-records", tags=["Health Records"])
+
+
+@router.get("/", response_model=RecordPage[HealthRecordResponse])
+def list_health_records(page: int = Query(1, ge=1), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    query = db.query(HealthRecord).join(Animal).options(joinedload(HealthRecord.animal), joinedload(HealthRecord.recorder))
+    if current_user.role.name != "admin":
+        query = query.filter(Animal.owner_id == current_user.id)
+    total = query.count()
+    records = query.order_by(HealthRecord.created_at.desc()).offset((page - 1) * per_page).limit(per_page).all()
+    return RecordPage(records=[HealthRecordResponse(
+        id=r.id, animal_id=r.animal_id, animal_uid=r.animal.animal_uid,
+        record_type=r.record_type, description=r.description, severity=r.severity,
+        diagnosis=r.diagnosis, record_date=r.record_date, recorded_by=r.recorded_by,
+        recorder_name=r.recorder.full_name if r.recorder else "", created_at=r.created_at,
+    ) for r in records], total=total, page=page, per_page=per_page)
 
 
 @router.post("/", response_model=HealthRecordResponse, status_code=201)
@@ -18,9 +34,7 @@ def create_health_record(
     current_user: User = Depends(get_current_user),
 ):
     """Create a new health record for an animal."""
-    animal = db.query(Animal).filter(Animal.id == data.animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=404, detail="Animal not found")
+    animal = require_animal_access(db, data.animal_id, current_user)
 
     record = HealthRecord(
         animal_id=data.animal_id,
@@ -55,9 +69,7 @@ def get_animal_health_records(
     current_user: User = Depends(get_current_user),
 ):
     """Get all health records for an animal."""
-    animal = db.query(Animal).filter(Animal.id == animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=404, detail="Animal not found")
+    animal = require_animal_access(db, animal_id, current_user)
 
     records = (
         db.query(HealthRecord)
@@ -89,8 +101,11 @@ def update_health_record(
     record = db.query(HealthRecord).filter(HealthRecord.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="Health record not found")
+    require_animal_access(db, record.animal_id, current_user)
 
     update_data = data.model_dump(exclude_unset=True)
+    if "description" in update_data and update_data["description"] is None:
+        raise HTTPException(status_code=422, detail="Description cannot be null")
     for field, value in update_data.items():
         setattr(record, field, value)
 

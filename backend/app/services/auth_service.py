@@ -153,6 +153,7 @@ def reset_password(db: Session, token: str, password: str) -> None:
     user.reset_token_expires_at = None
     user.failed_login_attempts = 0
     user.locked_until = None
+    user.token_version = (user.token_version or 0) + 1
     db.commit()
 
 
@@ -192,6 +193,7 @@ def authenticate_user(db: Session, data: LoginRequest) -> TokenResponse:
         "sub": str(user.id),
         "email": user.email,
         "role": user.role.name,
+        "token_version": user.token_version or 0,
     }
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token(token_data)

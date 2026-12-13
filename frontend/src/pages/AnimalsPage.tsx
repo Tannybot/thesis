@@ -224,16 +224,25 @@ export default function AnimalsPage() {
 
                   <div className="animal-meta-grid">
                     <div className="animal-meta">
-                      <span className="animal-meta-label"><Sprout size={13} /> Breed</span>
-                      <span className="animal-meta-value">{animal.breed || 'N/A'}</span>
+                      <span className="animal-meta-icon"><Sprout size={16} /></span>
+                      <span className="animal-meta-copy">
+                        <span className="animal-meta-label">Breed</span>
+                        <span className="animal-meta-value">{animal.breed || 'N/A'}</span>
+                      </span>
                     </div>
                     <div className="animal-meta">
-                      <span className="animal-meta-label"><Weight size={13} /> Weight</span>
-                      <span className="animal-meta-value">{animal.weight ? `${animal.weight} kg` : 'N/A'}</span>
+                      <span className="animal-meta-icon"><Weight size={16} /></span>
+                      <span className="animal-meta-copy">
+                        <span className="animal-meta-label">Weight</span>
+                        <span className="animal-meta-value">{animal.weight ? `${animal.weight} kg` : 'N/A'}</span>
+                      </span>
                     </div>
                     <div className="animal-meta" style={{ gridColumn: '1 / -1' }}>
-                      <span className="animal-meta-label"><TrendingUp size={13} /> Stage / Gender</span>
-                      <span className="animal-meta-value">{animal.growth_stage || 'N/A'} / {animal.gender}</span>
+                      <span className="animal-meta-icon"><TrendingUp size={16} /></span>
+                      <span className="animal-meta-copy">
+                        <span className="animal-meta-label">Stage / Gender</span>
+                        <span className="animal-meta-value">{animal.growth_stage || 'N/A'} / {animal.gender}</span>
+                      </span>
                     </div>
                   </div>
                 </Link>

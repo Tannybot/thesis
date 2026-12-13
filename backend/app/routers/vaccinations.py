@@ -1,14 +1,32 @@
 """Vaccinations router."""
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.models.vaccination import Vaccination
 from app.models.animal import Animal
 from app.models.user import User
 from app.schemas.vaccination import VaccinationCreate, VaccinationUpdate, VaccinationResponse
-from app.middleware.auth import get_current_user
+from app.schemas.page import RecordPage
+from app.middleware.auth import get_current_user, require_animal_access
 
 router = APIRouter(prefix="/api/vaccinations", tags=["Vaccinations"])
+
+
+@router.get("/", response_model=RecordPage[VaccinationResponse])
+def list_vaccinations(page: int = Query(1, ge=1), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    query = db.query(Vaccination).join(Animal).options(joinedload(Vaccination.animal), joinedload(Vaccination.recorder))
+    if current_user.role.name != "admin":
+        query = query.filter(Animal.owner_id == current_user.id)
+    total = query.count()
+    records = query.order_by(Vaccination.created_at.desc()).offset((page - 1) * per_page).limit(per_page).all()
+    return RecordPage(records=[VaccinationResponse(
+        id=r.id, animal_id=r.animal_id, animal_uid=r.animal.animal_uid,
+        vaccine_name=r.vaccine_name, batch_number=r.batch_number,
+        vaccination_date=r.vaccination_date, next_due_date=r.next_due_date,
+        administered_by=r.administered_by, recorded_by=r.recorded_by,
+        recorder_name=r.recorder.full_name if r.recorder else "",
+        notes=r.notes, created_at=r.created_at,
+    ) for r in records], total=total, page=page, per_page=per_page)
 
 
 @router.post("/", response_model=VaccinationResponse, status_code=201)
@@ -18,9 +36,7 @@ def create_vaccination(
     current_user: User = Depends(get_current_user),
 ):
     """Log a new vaccination for an animal."""
-    animal = db.query(Animal).filter(Animal.id == data.animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=404, detail="Animal not found")
+    animal = require_animal_access(db, data.animal_id, current_user)
 
     vaccination = Vaccination(
         animal_id=data.animal_id,
@@ -57,9 +73,7 @@ def get_animal_vaccinations(
     current_user: User = Depends(get_current_user),
 ):
     """Get all vaccinations for an animal."""
-    animal = db.query(Animal).filter(Animal.id == animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=404, detail="Animal not found")
+    animal = require_animal_access(db, animal_id, current_user)
 
     vaccinations = (
         db.query(Vaccination)
@@ -94,6 +108,7 @@ def update_vaccination(
     vaccination = db.query(Vaccination).filter(Vaccination.id == vaccination_id).first()
     if not vaccination:
         raise HTTPException(status_code=404, detail="Vaccination not found")
+    require_animal_access(db, vaccination.animal_id, current_user)
 
     update_data = data.model_dump(exclude_unset=True)
     for field, value in update_data.items():

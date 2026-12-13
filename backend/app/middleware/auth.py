@@ -8,8 +8,19 @@ from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.utils.security import decode_token
 from app.models.user import User
+from app.models.animal import Animal
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+
+
+def require_animal_access(db: Session, animal_id: int, current_user: User) -> Animal:
+    """Return an animal only when it is visible to this user."""
+    animal = db.query(Animal).filter(Animal.id == animal_id).first()
+    if animal is None:
+        raise HTTPException(status_code=404, detail="Animal not found")
+    if current_user.role.name != "admin" and animal.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    return animal
 
 
 async def get_current_user(
@@ -44,6 +55,8 @@ async def get_current_user(
         .first()
     )
     if user is None or not user.is_active:
+        raise credentials_exception
+    if payload.get("token_version", 0) != (user.token_version or 0):
         raise credentials_exception
 
     return user

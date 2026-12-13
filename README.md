@@ -1,6 +1,6 @@
 # 🐄 QR Code-Based Livestock Monitoring and Traceability System
 
-A production-ready, full-stack system for livestock tracking, health monitoring, and supply chain traceability using QR codes.
+A full-stack system for livestock tracking, health monitoring, and supply chain traceability using QR codes. See `SYSTEM_AUDIT_REPORT.md` for current verification and deployment limitations.
 
 ## 🏗️ System Architecture
 
@@ -39,7 +39,8 @@ venv\Scripts\activate        # Windows
 # Install dependencies
 pip install -r requirements.txt
 
-# Seed the database with sample data
+# Set SEED_ADMIN_PASSWORD, SEED_FARMER_PASSWORD, and SEED_MARIA_PASSWORD
+# to distinct local development passwords (at least 8 characters), then:
 python seed.py
 
 # Start the server
@@ -79,6 +80,7 @@ REQUEST_TIMEOUT_SECONDS=30
 ACCOUNT_LOCKOUT_ATTEMPTS=5
 ACCOUNT_LOCKOUT_MINUTES=15
 CORS_ORIGINS=http://localhost:5173,https://thesis-eight-bice.vercel.app
+DEFAULT_ADMIN_PASSWORD=<unique-admin-password-for-a-fresh-database>
 ```
 
 ### 3. Mobile Setup (Optional)
@@ -93,13 +95,9 @@ flutter pub get
 flutter run
 ```
 
-## 📋 Login Credentials
+## 📋 Account setup
 
-| Role   | Email                  | Password   |
-|--------|------------------------|------------|
-| Admin  | admin@livestock.com    | admin123   |
-| Farmer | farmer@livestock.com   | farmer123  |
-| Farmer | maria@livestock.com    | maria123   |
+The demo seeder uses the three `SEED_*_PASSWORD` values supplied locally. It is disabled in production. New admin accounts require `DEFAULT_ADMIN_PASSWORD`; do not reuse a demo password in production.
 
 ## 🧱 Tech Stack
 

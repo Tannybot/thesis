@@ -11,10 +11,13 @@ from app.database import SessionLocal, engine, Base
 from app.models import Role, User, Animal, HealthRecord, Treatment, Vaccination, Movement, QRCode
 from app.utils.security import hash_password
 from app.services.qr_service import generate_qr_code
+from app.config import settings
 
 
 def seed():
     """Seed the database with sample data."""
+    if settings.APP_ENV.lower() in {"production", "prod"}:
+        raise RuntimeError("Demo seeding is disabled in production")
     # Create tables
     Base.metadata.create_all(bind=engine)
 
@@ -25,6 +28,11 @@ def seed():
         if db.query(User).first():
             print("Database already has data. Skipping seed.")
             return
+
+        password_keys = ("SEED_ADMIN_PASSWORD", "SEED_FARMER_PASSWORD", "SEED_MARIA_PASSWORD")
+        passwords = {key: os.environ.get(key, "") for key in password_keys}
+        if any(len(value) < 8 for value in passwords.values()) or len(set(passwords.values())) != 3:
+            raise RuntimeError("Set SEED_ADMIN_PASSWORD, SEED_FARMER_PASSWORD, and SEED_MARIA_PASSWORD to distinct passwords of at least 8 characters")
 
         # === ROLES ===
         admin_role = db.query(Role).filter(Role.name == "admin").first()
@@ -42,25 +50,25 @@ def seed():
         admin = User(
             email="admin@livestock.com",
             full_name="System Administrator",
-            hashed_password=hash_password("admin123"),
+            hashed_password=hash_password(passwords["SEED_ADMIN_PASSWORD"]),
             role_id=admin_role.id,
         )
         farmer1 = User(
             email="farmer@livestock.com",
             full_name="Juan Dela Cruz",
-            hashed_password=hash_password("farmer123"),
+            hashed_password=hash_password(passwords["SEED_FARMER_PASSWORD"]),
             role_id=user_role.id,
         )
         farmer2 = User(
             email="maria@livestock.com",
             full_name="Maria Santos",
-            hashed_password=hash_password("maria123"),
+            hashed_password=hash_password(passwords["SEED_MARIA_PASSWORD"]),
             role_id=user_role.id,
         )
         db.add_all([admin, farmer1, farmer2])
         db.flush()
 
-        print(f"✓ Created users: admin@livestock.com / admin123, farmer@livestock.com / farmer123")
+        print("Created three demo users with passwords supplied through environment variables.")
 
         # === ANIMALS ===
         animals_data = [
@@ -240,10 +248,7 @@ def seed():
         db.commit()
         print(f"✓ Created {len(movements_data)} movement records")
         print("\n🎉 Database seeded successfully!")
-        print("\n📋 Login Credentials:")
-        print("   Admin:  admin@livestock.com / admin123")
-        print("   Farmer: farmer@livestock.com / farmer123")
-        print("   Farmer: maria@livestock.com / maria123")
+        print("Use the credentials configured for this local demo to sign in.")
 
     except Exception as e:
         db.rollback()

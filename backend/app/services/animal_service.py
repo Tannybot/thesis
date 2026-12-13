@@ -2,6 +2,7 @@
 Animal service — business logic for animal registration, UID generation, etc.
 """
 import uuid
+import os
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
@@ -13,14 +14,14 @@ from app.services.qr_service import generate_qr_code
 
 
 def generate_animal_uid(species: str) -> str:
-    """Generate a unique animal ID like LV-CATTLE-2026-A1B2C3."""
+    """Generate an animal ID with a 48-bit random suffix."""
     year = datetime.now(timezone.utc).year
-    short_id = uuid.uuid4().hex[:6].upper()
+    short_id = uuid.uuid4().hex[:12].upper()
     species_code = species.upper()[:5]
     return f"LV-{species_code}-{year}-{short_id}"
 
 
-def create_animal(db: Session, data: AnimalCreate, current_user: User) -> Animal:
+def create_animal(db: Session, data: AnimalCreate, current_user: User, commit: bool = True) -> Animal:
     """Register a new animal with auto-generated UID and QR code."""
     owner_id = data.owner_id if data.owner_id is not None else current_user.id
     if current_user.role.name != "admin" and owner_id != current_user.id:
@@ -48,21 +49,22 @@ def create_animal(db: Session, data: AnimalCreate, current_user: User) -> Animal
         registered_by=current_user.id,
         notes=data.notes,
     )
-    db.add(animal)
-    db.flush()  # Get the animal.id before committing
-
-    # Generate QR code
-    qr_data, qr_path = generate_qr_code(animal_uid)
-    animal.qr_code_path = qr_path
-
-    qr_record = QRCode(
-        animal_id=animal.id,
-        qr_data=qr_data,
-        qr_image_path=qr_path,
-    )
-    db.add(qr_record)
-    db.commit()
-    db.refresh(animal)
+    qr_path = None
+    try:
+        db.add(animal)
+        db.flush()  # Get the animal.id before generating its QR code
+        qr_data, qr_path = generate_qr_code(animal_uid)
+        animal.qr_code_path = qr_path
+        db.add(QRCode(animal_id=animal.id, qr_data=qr_data, qr_image_path=qr_path))
+        db.flush()
+        if commit:
+            db.commit()
+            db.refresh(animal)
+    except Exception:
+        db.rollback()
+        if qr_path and os.path.exists(qr_path):
+            os.remove(qr_path)
+        raise
 
     return animal
 

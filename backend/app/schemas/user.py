@@ -1,7 +1,7 @@
 """User schemas — CRUD operations and responses."""
 from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Literal
 
 
 class UserBase(BaseModel):
@@ -15,10 +15,10 @@ class UserCreate(UserBase):
 
 
 class UserUpdate(BaseModel):
-    full_name: Optional[str] = None
+    full_name: Optional[str] = Field(None, min_length=2, max_length=255)
     email: Optional[EmailStr] = None
     is_active: Optional[bool] = None
-    role: Optional[str] = None
+    role: Optional[Literal["admin", "user"]] = None
 
 
 class UserResponse(UserBase):

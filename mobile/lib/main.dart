@@ -27,16 +27,16 @@ class LivestockApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'LiveTrack',
+      title: 'HerdScan',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.dark(
-          primary: const Color(0xFF10B981),
-          secondary: const Color(0xFF34D399),
-          surface: const Color(0xFF1E293B),
-          onSurface: const Color(0xFFE2E8F0),
-          error: const Color(0xFFEF4444),
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFF10B981),
+          secondary: Color(0xFF34D399),
+          surface: Color(0xFF1E293B),
+          onSurface: Color(0xFFE2E8F0),
+          error: Color(0xFFEF4444),
         ),
         scaffoldBackgroundColor: const Color(0xFF0F172A),
         appBarTheme: const AppBarTheme(

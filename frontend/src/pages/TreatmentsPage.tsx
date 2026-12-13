@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import api from '@/lib/api';
-import type { Treatment, Animal } from '@/types';
+import { loadAllAnimals } from '@/lib/animals';
+import type { Treatment, Animal, RecordPage } from '@/types';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import Dialog from '@/components/ui/Dialog';
+import RecordPagination from '@/components/ui/RecordPagination';
+
+const PAGE_SIZE = 50;
 
 export default function TreatmentsPage() {
   const [treatments, setTreatments] = useState<Treatment[]>([]);
@@ -11,24 +15,24 @@ export default function TreatmentsPage() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  useEffect(() => { loadData(); }, []);
-
-  async function loadData() {
+  const loadData = useCallback(async (targetPage = page) => {
     setError('');
+    setLoading(true);
     try {
-      const animalsRes = await api.get('/animals/', { params: { per_page: 100 } });
-      setAnimals(animalsRes.data.animals);
-      const allTreatments: Treatment[] = [];
-      for (const a of animalsRes.data.animals) {
-        const res = await api.get(`/treatments/animal/${a.id}`);
-        allTreatments.push(...res.data);
-      }
-      allTreatments.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-      setTreatments(allTreatments);
+      const [allAnimals, treatmentsRes] = await Promise.all([
+        loadAllAnimals(), api.get<RecordPage<Treatment>>('/treatments/', { params: { page: targetPage, per_page: PAGE_SIZE } }),
+      ]);
+      setAnimals(allAnimals);
+      setTreatments(treatmentsRes.data.records);
+      setTotal(treatmentsRes.data.total);
     } catch (err) { console.error(err); setError('Could not load treatments.'); }
     finally { setLoading(false); }
-  }
+  }, [page]);
+
+  useEffect(() => { void loadData(); }, [loadData]);
 
   return (
     <div className="page-shell">
@@ -70,8 +74,10 @@ export default function TreatmentsPage() {
         </div>
       )}
 
+      {!loading && !error && <RecordPagination page={page} total={total} perPage={PAGE_SIZE} onChange={setPage} />}
+
       {showModal && (
-        <AddTreatmentModal animals={animals} onClose={() => setShowModal(false)} onCreated={() => { setShowModal(false); loadData(); }} />
+        <AddTreatmentModal animals={animals} onClose={() => setShowModal(false)} onCreated={() => { setShowModal(false); if (page === 1) void loadData(1); else setPage(1); }} />
       )}
     </div>
   );

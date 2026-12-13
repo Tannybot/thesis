@@ -1,5 +1,6 @@
 """Animals router — CRUD operations for livestock."""
-from fastapi import APIRouter, Depends, HTTPException, status
+import os
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -31,7 +32,7 @@ def register_animal(
         status=animal.status, owner_id=animal.owner_id,
         owner_name=animal.owner.full_name,
         registered_by=animal.registered_by,
-        qr_code_path=animal.qr_code_path,
+        qr_code_path=animal.qr_code_path, notes=animal.notes,
         created_at=animal.created_at, updated_at=animal.updated_at,
     )
 
@@ -43,9 +44,21 @@ def batch_register(
     current_user: User = Depends(require_user_or_admin),
 ):
     """Register multiple animals at once."""
+    created = []
+    try:
+        for animal_data in data.animals:
+            created.append(create_animal(db, animal_data, current_user, commit=False))
+        db.commit()
+    except Exception:
+        db.rollback()
+        for animal in created:
+            if animal.qr_code_path and os.path.exists(animal.qr_code_path):
+                os.remove(animal.qr_code_path)
+        raise
+
     results = []
-    for animal_data in data.animals:
-        animal = create_animal(db, animal_data, current_user)
+    for animal in created:
+        db.refresh(animal)
         results.append(AnimalResponse(
             id=animal.id, animal_uid=animal.animal_uid, name=animal.name,
             species=animal.species, breed=animal.breed,
@@ -54,7 +67,7 @@ def batch_register(
             status=animal.status, owner_id=animal.owner_id,
             owner_name=animal.owner.full_name,
             registered_by=animal.registered_by,
-            qr_code_path=animal.qr_code_path,
+            qr_code_path=animal.qr_code_path, notes=animal.notes,
             created_at=animal.created_at, updated_at=animal.updated_at,
         ))
     return results
@@ -62,8 +75,8 @@ def batch_register(
 
 @router.get("/", response_model=AnimalListResponse)
 def list_animals(
-    page: int = 1,
-    per_page: int = 20,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
     species: str | None = None,
     status: str | None = None,
     search: str | None = None,
@@ -82,7 +95,7 @@ def list_animals(
                 status=a.status, owner_id=a.owner_id,
                 owner_name=a.owner.full_name,
                 registered_by=a.registered_by,
-                qr_code_path=a.qr_code_path,
+                qr_code_path=a.qr_code_path, notes=a.notes,
                 created_at=a.created_at, updated_at=a.updated_at,
             ) for a in animals
         ],
@@ -112,7 +125,7 @@ def get_animal(
         status=animal.status, owner_id=animal.owner_id,
         owner_name=animal.owner.full_name,
         registered_by=animal.registered_by,
-        qr_code_path=animal.qr_code_path,
+        qr_code_path=animal.qr_code_path, notes=animal.notes,
         created_at=animal.created_at, updated_at=animal.updated_at,
         health_records_count=len(animal.health_records),
         treatments_count=len(animal.treatments),
@@ -142,7 +155,7 @@ def get_animal_by_uid(
         status=animal.status, owner_id=animal.owner_id,
         owner_name=animal.owner.full_name,
         registered_by=animal.registered_by,
-        qr_code_path=animal.qr_code_path,
+        qr_code_path=animal.qr_code_path, notes=animal.notes,
         created_at=animal.created_at, updated_at=animal.updated_at,
         health_records_count=len(animal.health_records),
         treatments_count=len(animal.treatments),
@@ -168,7 +181,7 @@ def update_animal_endpoint(
         status=animal.status, owner_id=animal.owner_id,
         owner_name=animal.owner.full_name,
         registered_by=animal.registered_by,
-        qr_code_path=animal.qr_code_path,
+        qr_code_path=animal.qr_code_path, notes=animal.notes,
         created_at=animal.created_at, updated_at=animal.updated_at,
     )
 

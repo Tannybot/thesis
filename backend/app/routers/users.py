@@ -62,11 +62,21 @@ def update_user(
         raise HTTPException(status_code=404, detail="User not found")
 
     update_data = data.model_dump(exclude_unset=True)
+    if any(field in update_data and update_data[field] is None for field in ("email", "full_name", "is_active", "role")):
+        raise HTTPException(status_code=422, detail="User fields cannot be null")
+
+    if user.id == current_user.id and (update_data.get("is_active") is False or update_data.get("role") == "user"):
+        raise HTTPException(status_code=400, detail="Cannot remove your own administrator access")
+    if "email" in update_data and update_data["email"] != user.email:
+        existing = db.query(User).filter(User.email == update_data["email"]).first()
+        if existing:
+            raise HTTPException(status_code=409, detail="Email already registered")
 
     if "role" in update_data:
         role = db.query(Role).filter(Role.name == update_data.pop("role")).first()
-        if role:
-            user.role_id = role.id
+        if role is None:
+            raise HTTPException(status_code=400, detail="Role is not configured")
+        user.role_id = role.id
 
     for field, value in update_data.items():
         setattr(user, field, value)

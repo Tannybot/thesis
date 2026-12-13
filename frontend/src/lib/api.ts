@@ -26,8 +26,9 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       clearAuthTokens();
-      // Only redirect if not already on login page
-      if (window.location.pathname !== '/login') {
+      const path = window.location.pathname;
+      const isPublicPage = path === '/login' || path === '/register' || path.startsWith('/trace/');
+      if (!isPublicPage) {
         window.location.href = '/login';
       }
     }

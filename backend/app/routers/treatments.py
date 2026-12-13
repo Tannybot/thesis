@@ -1,14 +1,33 @@
 """Treatments router."""
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.models.treatment import Treatment
 from app.models.animal import Animal
+from app.models.health_record import HealthRecord
 from app.models.user import User
 from app.schemas.treatment import TreatmentCreate, TreatmentUpdate, TreatmentResponse
-from app.middleware.auth import get_current_user
+from app.schemas.page import RecordPage
+from app.middleware.auth import get_current_user, require_animal_access
 
 router = APIRouter(prefix="/api/treatments", tags=["Treatments"])
+
+
+@router.get("/", response_model=RecordPage[TreatmentResponse])
+def list_treatments(page: int = Query(1, ge=1), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    query = db.query(Treatment).join(Animal).options(joinedload(Treatment.animal), joinedload(Treatment.recorder))
+    if current_user.role.name != "admin":
+        query = query.filter(Animal.owner_id == current_user.id)
+    total = query.count()
+    records = query.order_by(Treatment.created_at.desc()).offset((page - 1) * per_page).limit(per_page).all()
+    return RecordPage(records=[TreatmentResponse(
+        id=r.id, animal_id=r.animal_id, animal_uid=r.animal.animal_uid,
+        health_record_id=r.health_record_id, treatment_type=r.treatment_type,
+        medication=r.medication, dosage=r.dosage, treatment_date=r.treatment_date,
+        next_treatment_date=r.next_treatment_date, administered_by=r.administered_by,
+        recorded_by=r.recorded_by, recorder_name=r.recorder.full_name if r.recorder else "",
+        notes=r.notes, created_at=r.created_at,
+    ) for r in records], total=total, page=page, per_page=per_page)
 
 
 @router.post("/", response_model=TreatmentResponse, status_code=201)
@@ -18,9 +37,12 @@ def create_treatment(
     current_user: User = Depends(get_current_user),
 ):
     """Log a new treatment for an animal."""
-    animal = db.query(Animal).filter(Animal.id == data.animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=404, detail="Animal not found")
+    animal = require_animal_access(db, data.animal_id, current_user)
+    if data.health_record_id is not None and db.query(HealthRecord).filter(
+        HealthRecord.id == data.health_record_id,
+        HealthRecord.animal_id == data.animal_id,
+    ).first() is None:
+        raise HTTPException(status_code=400, detail="Health record must belong to this animal")
 
     treatment = Treatment(
         animal_id=data.animal_id,
@@ -60,9 +82,7 @@ def get_animal_treatments(
     current_user: User = Depends(get_current_user),
 ):
     """Get all treatments for an animal."""
-    animal = db.query(Animal).filter(Animal.id == animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=404, detail="Animal not found")
+    animal = require_animal_access(db, animal_id, current_user)
 
     treatments = (
         db.query(Treatment)
@@ -98,6 +118,7 @@ def update_treatment(
     treatment = db.query(Treatment).filter(Treatment.id == treatment_id).first()
     if not treatment:
         raise HTTPException(status_code=404, detail="Treatment not found")
+    require_animal_access(db, treatment.animal_id, current_user)
 
     update_data = data.model_dump(exclude_unset=True)
     for field, value in update_data.items():

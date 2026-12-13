@@ -1,6 +1,7 @@
 import re
 import smtplib
 import json
+import asyncio
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -15,7 +16,9 @@ from app.database import Base
 from app.models import *  # noqa: F401,F403 - register all tables and relationships
 from app.models.role import Role
 from app.models.user import User
-from app.services.auth_service import request_password_reset, reset_password
+from app.services.auth_service import request_password_reset, reset_password, authenticate_user
+from app.middleware.auth import get_current_user
+from app.schemas.auth import LoginRequest
 from app.utils.security import hash_password, verify_password
 
 
@@ -55,9 +58,16 @@ class PasswordResetTests(unittest.TestCase):
             token = re.search(r"reset=([A-Za-z0-9_-]+)", message.get_content()).group(1)
 
         self.assertNotEqual(self.user.reset_token_hash, token)
+        old_session = authenticate_user(self.db, LoginRequest(email=self.user.email, password="old-password"))
+        self.assertEqual(asyncio.run(get_current_user(old_session.access_token, self.db)).id, self.user.id)
         reset_password(self.db, token, "new-password")
         self.assertTrue(verify_password("new-password", self.user.hashed_password))
         self.assertIsNone(self.user.reset_token_hash)
+        with self.assertRaises(HTTPException) as revoked:
+            asyncio.run(get_current_user(old_session.access_token, self.db))
+        self.assertEqual(revoked.exception.status_code, 401)
+        new_session = authenticate_user(self.db, LoginRequest(email=self.user.email, password="new-password"))
+        self.assertEqual(asyncio.run(get_current_user(new_session.access_token, self.db)).id, self.user.id)
         with self.assertRaises(HTTPException) as error:
             reset_password(self.db, token, "another-password")
         self.assertEqual(error.exception.status_code, 400)

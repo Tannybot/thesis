@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     # Initial admin account
     DEFAULT_ADMIN_EMAIL: str = "admin@livestock.com"
-    DEFAULT_ADMIN_PASSWORD: str = "admin123"
+    DEFAULT_ADMIN_PASSWORD: Optional[str] = None
     DEFAULT_ADMIN_NAME: str = "System Administrator"
     RESET_DEFAULT_ADMIN_PASSWORD: bool = False
 

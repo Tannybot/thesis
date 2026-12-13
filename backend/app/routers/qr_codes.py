@@ -1,6 +1,6 @@
 """QR Codes router — serve and regenerate QR code images."""
 import re
-from datetime import date
+from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, joinedload
@@ -97,13 +97,17 @@ def get_qr_code(
         db.refresh(qr)
 
     qr_path = resolve_qr_code_path(animal.animal_uid, qr.qr_image_path)
+    changed = False
     if not qr_path or qr.qr_data != build_qr_data(animal.animal_uid):
         qr_data, qr_path = generate_qr_code(animal.animal_uid)
         qr.qr_data = qr_data
+        changed = True
 
     if qr.qr_image_path != qr_path or animal.qr_code_path != qr_path:
         qr.qr_image_path = qr_path
         animal.qr_code_path = qr_path
+        changed = True
+    if changed:
         db.commit()
 
     return FileResponse(
@@ -125,21 +129,17 @@ def regenerate_qr_code(
         raise HTTPException(status_code=404, detail="Animal not found")
     _ensure_animal_access(animal, current_user)
 
-    # Delete old QR record
+    # Update the existing row to preserve its unique animal_id relationship.
     old_qr = db.query(QRCode).filter(QRCode.animal_id == animal_id).first()
-    if old_qr:
-        db.delete(old_qr)
-
-    # Generate new QR
     qr_data, qr_path = generate_qr_code(animal.animal_uid)
     animal.qr_code_path = qr_path
-
-    new_qr = QRCode(
-        animal_id=animal.id,
-        qr_data=qr_data,
-        qr_image_path=qr_path,
-    )
-    db.add(new_qr)
+    if old_qr:
+        old_qr.qr_data = qr_data
+        old_qr.qr_image_path = qr_path
+        old_qr.generated_at = datetime.now(timezone.utc)
+        old_qr.is_active = True
+    else:
+        db.add(QRCode(animal_id=animal.id, qr_data=qr_data, qr_image_path=qr_path))
     db.commit()
 
     return {"message": "QR code regenerated", "qr_data": qr_data}

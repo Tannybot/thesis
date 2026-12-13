@@ -1,7 +1,7 @@
 """Movements / Supply Chain router."""
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.models.movement import Movement
 from app.models.animal import Animal
@@ -10,9 +10,29 @@ from app.models.treatment import Treatment
 from app.models.vaccination import Vaccination
 from app.models.user import User
 from app.schemas.movement import MovementCreate, MovementUpdate, MovementResponse, TimelineEvent
-from app.middleware.auth import get_current_user
+from app.schemas.page import RecordPage
+from app.middleware.auth import get_current_user, require_animal_access
 
 router = APIRouter(prefix="/api/movements", tags=["Supply Chain / Movements"])
+
+
+@router.get("/", response_model=RecordPage[MovementResponse])
+def list_movements(page: int = Query(1, ge=1), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    query = db.query(Movement).join(Animal).options(joinedload(Movement.animal), joinedload(Movement.recorder))
+    if current_user.role.name != "admin":
+        query = query.filter(Animal.owner_id == current_user.id)
+    total = query.count()
+    records = query.order_by(Movement.created_at.desc()).offset((page - 1) * per_page).limit(per_page).all()
+    return RecordPage(records=[MovementResponse(
+        id=r.id, animal_id=r.animal_id, animal_uid=r.animal.animal_uid,
+        movement_type=r.movement_type, from_location=r.from_location,
+        to_location=r.to_location, departure_date=r.departure_date,
+        arrival_date=r.arrival_date, handler=r.handler,
+        transport_method=r.transport_method, purpose=r.purpose,
+        buyer_info=r.buyer_info, recorded_by=r.recorded_by,
+        recorder_name=r.recorder.full_name if r.recorder else "",
+        notes=r.notes, created_at=r.created_at,
+    ) for r in records], total=total, page=page, per_page=per_page)
 
 
 @router.post("/", response_model=MovementResponse, status_code=201)
@@ -22,9 +42,7 @@ def create_movement(
     current_user: User = Depends(get_current_user),
 ):
     """Log a new movement/transport event for an animal."""
-    animal = db.query(Animal).filter(Animal.id == data.animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=404, detail="Animal not found")
+    animal = require_animal_access(db, data.animal_id, current_user)
 
     movement = Movement(
         animal_id=data.animal_id,
@@ -75,9 +93,7 @@ def get_animal_movements(
     current_user: User = Depends(get_current_user),
 ):
     """Get all movements for an animal."""
-    animal = db.query(Animal).filter(Animal.id == animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=404, detail="Animal not found")
+    animal = require_animal_access(db, animal_id, current_user)
 
     movements = (
         db.query(Movement)
@@ -108,9 +124,7 @@ def get_animal_timeline(
     current_user: User = Depends(get_current_user),
 ):
     """Get full traceability timeline for an animal — combines all record types."""
-    animal = db.query(Animal).filter(Animal.id == animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=404, detail="Animal not found")
+    animal = require_animal_access(db, animal_id, current_user)
 
     events = []
 
@@ -179,6 +193,7 @@ def update_movement(
     movement = db.query(Movement).filter(Movement.id == movement_id).first()
     if not movement:
         raise HTTPException(status_code=404, detail="Movement not found")
+    require_animal_access(db, movement.animal_id, current_user)
 
     update_data = data.model_dump(exclude_unset=True)
     for field, value in update_data.items():

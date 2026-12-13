@@ -1,14 +1,14 @@
 """Movement / Supply Chain schemas."""
 from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Literal
 
 
 class MovementCreate(BaseModel):
     animal_id: int
-    movement_type: str = Field(..., description="transfer, transport, sale, slaughter")
-    from_location: str
-    to_location: str
+    movement_type: Literal["transfer", "transport", "sale", "slaughter"]
+    from_location: str = Field(..., min_length=1)
+    to_location: str = Field(..., min_length=1)
     departure_date: datetime
     arrival_date: Optional[datetime] = None
     handler: Optional[str] = None

@@ -1,13 +1,13 @@
 """Treatment schemas."""
 from pydantic import BaseModel, Field
 from datetime import date, datetime
-from typing import Optional
+from typing import Optional, Literal
 
 
 class TreatmentCreate(BaseModel):
     animal_id: int
     health_record_id: Optional[int] = None
-    treatment_type: str = Field(..., description="medication, surgery, therapy, other")
+    treatment_type: Literal["medication", "surgery", "therapy", "other"]
     medication: Optional[str] = None
     dosage: Optional[str] = None
     treatment_date: date

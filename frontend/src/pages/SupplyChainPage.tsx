@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, MapPin, Plus, Truck, UserRound } from 'lucide-react';
 import api from '@/lib/api';
-import type { Movement, Animal } from '@/types';
+import { loadAllAnimals } from '@/lib/animals';
+import type { Movement, Animal, RecordPage } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import Dialog from '@/components/ui/Dialog';
+import RecordPagination from '@/components/ui/RecordPagination';
+
+const PAGE_SIZE = 50;
 
 export default function SupplyChainPage() {
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -12,24 +16,24 @@ export default function SupplyChainPage() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  useEffect(() => { loadData(); }, []);
-
-  async function loadData() {
+  const loadData = useCallback(async (targetPage = page) => {
     setError('');
+    setLoading(true);
     try {
-      const animalsRes = await api.get('/animals/', { params: { per_page: 100 } });
-      setAnimals(animalsRes.data.animals);
-      const allMov: Movement[] = [];
-      for (const a of animalsRes.data.animals) {
-        const res = await api.get(`/movements/animal/${a.id}`);
-        allMov.push(...res.data);
-      }
-      allMov.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-      setMovements(allMov);
+      const [allAnimals, movementsRes] = await Promise.all([
+        loadAllAnimals(), api.get<RecordPage<Movement>>('/movements/', { params: { page: targetPage, per_page: PAGE_SIZE } }),
+      ]);
+      setAnimals(allAnimals);
+      setMovements(movementsRes.data.records);
+      setTotal(movementsRes.data.total);
     } catch (err) { console.error(err); setError('Could not load movements.'); }
     finally { setLoading(false); }
-  }
+  }, [page]);
+
+  useEffect(() => { void loadData(); }, [loadData]);
 
   function getTypeBadge(type: string) {
     const colors: Record<string, string> = {
@@ -106,8 +110,10 @@ export default function SupplyChainPage() {
         </div>
       )}
 
+      {!loading && !error && <RecordPagination page={page} total={total} perPage={PAGE_SIZE} onChange={setPage} />}
+
       {showModal && (
-        <AddMovementModal animals={animals} onClose={() => setShowModal(false)} onCreated={() => { setShowModal(false); loadData(); }} />
+        <AddMovementModal animals={animals} onClose={() => setShowModal(false)} onCreated={() => { setShowModal(false); if (page === 1) void loadData(1); else setPage(1); }} />
       )}
     </div>
   );

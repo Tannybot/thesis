@@ -57,6 +57,7 @@ export default function UsersPage() {
               <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr>
             </thead>
             <tbody>
+              {users.length === 0 && <tr><td colSpan={6} className="text-center py-8" style={{ color: 'var(--muted)' }}>No users found.</td></tr>}
               {users.map((u) => (
                 <tr key={u.id}>
                   <td data-label="Name" className="font-medium text-white/85">{u.full_name}</td>

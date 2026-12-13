@@ -70,6 +70,21 @@ class ApiService {
     return response.data['animals'];
   }
 
+  Future<List<dynamic>> getAllAnimals() async {
+    final animals = <dynamic>[];
+    var page = 1;
+    while (true) {
+      final response = await _dio.get(ApiConfig.animals, queryParameters: {
+        'page': page,
+        'per_page': 100,
+      });
+      final batch = response.data['animals'] as List<dynamic>;
+      animals.addAll(batch);
+      if (batch.isEmpty || animals.length >= (response.data['total'] as int)) return animals;
+      page++;
+    }
+  }
+
   Future<Map<String, dynamic>> getAnimalByUid(String uid) async {
     final response = await _dio.get('${ApiConfig.animals}/uid/$uid');
     return response.data;

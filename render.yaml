@@ -21,6 +21,8 @@ services:
         sync: false
       - key: SECRET_KEY
         generateValue: true
+      - key: DEFAULT_ADMIN_PASSWORD
+        sync: false
       - key: APP_URL
         sync: false
       - key: FRONTEND_URL

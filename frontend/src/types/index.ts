@@ -11,6 +11,13 @@ export interface User {
   updated_at: string;
 }
 
+export interface RecordPage<T> {
+  records: T[];
+  total: number;
+  page: number;
+  per_page: number;
+}
+
 export interface Animal {
   id: number;
   animal_uid: string;
