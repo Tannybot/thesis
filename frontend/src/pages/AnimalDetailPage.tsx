@@ -3,13 +3,26 @@ import { createPortal } from 'react-dom';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft, QrCode, Heart, Pill, Syringe, Truck,
-  Beef, Calendar, Printer, Download, Activity, X
+  Beef, Calendar, Printer, Download, Activity, ClipboardList, X
 } from 'lucide-react';
 import api from '@/lib/api';
 import type { AnimalDetail, HealthRecord, Treatment, Vaccination, Movement, TimelineEvent } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import PageHeader from '@/components/ui/PageHeader';
+
+function AnimalFields({ fields }: { fields: [string, string][] }) {
+  return (
+    <dl className="animal-identity-grid">
+      {fields.map(([label, value]) => (
+        <div key={label} className="animal-identity-field">
+          <dt className="animal-identity-label">{label}</dt>
+          <dd className="animal-identity-value">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export default function AnimalDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -155,145 +168,155 @@ export default function AnimalDetailPage() {
       </PageHeader>
       {error && <div className="form-error" role="alert">{error}</div>}
 
-      {/* Header */}
-      <div className="glass-card animal-detail-header">
-        <div className="animal-detail-hero">
-          <div className="animal-detail-icon">
-            <Beef size={34} />
-          </div>
-          
-          {/* Animal info — fills available space */}
-          <div className="animal-detail-copy">
-            <div className="animal-detail-title-row">
-              <h1 className="animal-detail-title">{animal.name || animal.animal_uid.split('-')[1]}</h1>
-              <span className={`animal-detail-status ${animal.status === 'active' ? 'active' : ''}`}>
-                {animal.status}
-              </span>
+      <div className="animal-detail-top">
+        <section className="glass-card animal-detail-header">
+          <div className="animal-detail-hero">
+            <div className="animal-detail-icon">
+              <Beef size={34} />
             </div>
-            <p className="animal-detail-uid">#{animal.animal_uid}</p>
-            
-            <div className="animal-detail-meta">
-              {[
-                { label: 'Species', val: animal.species },
-                { label: 'Breed', val: animal.breed },
-                { label: 'Gender', val: animal.gender },
-                { label: 'Weight', val: animal.weight ? `${animal.weight} kg` : null },
-                { label: 'Stage', val: animal.growth_stage },
-              ].filter(x => x.val).map((item, i) => (
-                <div key={i} className="animal-detail-chip">
-                  <span>{item.label}</span>
-                  <strong>{item.val}</strong>
-                </div>
-              ))}
+            <div className="animal-detail-copy">
+              <div className="animal-detail-title-row">
+                <h1 className="animal-detail-title">{animal.name || animal.animal_uid.split('-')[1]}</h1>
+                <span className={`animal-detail-status ${animal.status === 'active' ? 'active' : ''}`}>
+                  {animal.status}
+                </span>
+              </div>
+              <p className="animal-detail-uid">#{animal.animal_uid}</p>
             </div>
-          </div>
-
-          {/* QR Code — right side */}
-          <div className="animal-detail-qr">
-            <button
-              type="button"
-              className="animal-detail-qr-box animal-detail-qr-trigger"
-              onClick={() => {
-                if (qrBlobUrl && !qrBroken) setQrFullscreen(true);
-              }}
-              disabled={qrBroken || !qrBlobUrl}
-              aria-label={`Open full-screen QR code for ${animal.animal_uid}`}
-              title="Open full-screen QR code"
-            >
-              {qrBroken || !qrBlobUrl ? (
-                <div className="flex flex-col items-center justify-center text-gray-400">
-                  <QrCode size={32} className="opacity-40" />
+            <div className="animal-detail-metrics">
+              {animal.weight ? (
+                <div className="animal-detail-chip">
+                  <span>Weight</span>
+                  <strong>{animal.weight} kg</strong>
                 </div>
-              ) : (
-                <img 
-                  src={qrBlobUrl} 
-                  alt={`QR Code for ${animal.animal_uid}`} 
-                  style={{ width: '72px', height: '72px', objectFit: 'contain' }}
-                  onError={() => setQrBroken(true)}
-                />
+              ) : null}
+              {animal.growth_stage && (
+                <div className="animal-detail-chip">
+                  <span>Stage</span>
+                  <strong>{animal.growth_stage}</strong>
+                </div>
               )}
-            </button>
-            <div className="animal-detail-qr-actions">
-              <button onClick={printQR} disabled={qrBroken || !qrBlobUrl} className="btn btn-secondary btn-sm">
-                <Printer size={14} /> Print
-              </button>
-              <button onClick={handleSave} disabled={qrBroken || !qrBlobUrl} className="btn btn-primary btn-sm">
-                <Download size={14} /> Save
-              </button>
             </div>
-            {qrBroken && <p className="text-sm" role="alert">QR code unavailable</p>}
           </div>
-        </div>
-      </div>
 
-      {/* Tabs */}
-      <div className="animal-detail-tabs">
-        {tabs.map((tab) => (
+          <div className="animal-detail-meta">
+            {[
+              ['Species', animal.species],
+              ['Breed', animal.breed],
+              ['Gender', animal.gender],
+            ].map(([label, value]) => value && (
+              <div key={label} className="animal-detail-chip">
+                <span>{label}</span>
+                <strong>{value}</strong>
+              </div>
+            ))}
+          </div>
+
+          <div className="animal-detail-tabs">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                className={`animal-detail-tab ${activeTab === tab.key ? 'active' : ''}`}
+                onClick={() => setActiveTab(tab.key)}
+                aria-pressed={activeTab === tab.key}
+              >
+                <tab.icon size={18} />
+                <span>{tab.label}</span>
+                {tab.count !== undefined && tab.count > 0 && (
+                  <span className="animal-detail-tab-count">
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="glass-card animal-detail-qr">
+          <h2 className="detail-section-title">
+            <QrCode size={20} />
+            QR Code
+          </h2>
           <button
-            key={tab.key}
-            className={`animal-detail-tab ${activeTab === tab.key ? 'active' : ''}`}
-            onClick={() => setActiveTab(tab.key)}
-            aria-pressed={activeTab === tab.key}
+            type="button"
+            className="animal-detail-qr-box animal-detail-qr-trigger"
+            onClick={() => {
+              if (qrBlobUrl && !qrBroken) setQrFullscreen(true);
+            }}
+            disabled={qrBroken || !qrBlobUrl}
+            aria-label={`Open full-screen QR code for ${animal.animal_uid}`}
+            title="Open full-screen QR code"
           >
-            <tab.icon size={18} />
-            <span>{tab.label}</span>
-            {tab.count !== undefined && tab.count > 0 && (
-              <span className="animal-detail-tab-count">
-                {tab.count}
-              </span>
+            {qrBroken || !qrBlobUrl ? (
+              <div className="flex flex-col items-center justify-center text-gray-400">
+                <QrCode size={32} className="opacity-40" />
+              </div>
+            ) : (
+              <img
+                src={qrBlobUrl}
+                alt={`QR Code for ${animal.animal_uid}`}
+                onError={() => setQrBroken(true)}
+              />
             )}
           </button>
-        ))}
+          <div className="animal-detail-qr-actions">
+            <button onClick={printQR} disabled={qrBroken || !qrBlobUrl} className="btn btn-secondary btn-sm">
+              <Printer size={14} /> Print
+            </button>
+            <button onClick={handleSave} disabled={qrBroken || !qrBlobUrl} className="btn btn-primary btn-sm">
+              <Download size={14} /> Save
+            </button>
+          </div>
+          {qrBroken && <p className="text-sm" role="alert">QR code unavailable</p>}
+        </section>
       </div>
 
       {/* Tab content */}
       <div className="animate-in animal-detail-content">
         {activeTab === 'overview' && (
           <div className="animal-detail-overview">
-            {/* Details Section */}
-            <div className="glass-card flex-1">
-                <h3 className="detail-section-title">
-                  <QrCode size={20} />
-                  Details
-                </h3>
-                
-                <div className="animal-identity-grid">
-                  {[
-                    ['UID', animal.animal_uid],
-                    ['Name', animal.name || 'N/A'],
-                    ['Species', animal.species],
-                    ['Breed', animal.breed || 'N/A'],
-                    ['Gender', animal.gender],
-                    ['Date of Birth', animal.date_of_birth || 'N/A'],
-                    ['Weight', animal.weight ? `${animal.weight} kg` : 'N/A'],
-                    ['Growth Stage', animal.growth_stage || 'N/A'],
-                    ['Status', animal.status],
-                    ['Owner', animal.owner_name],
-                    ['Registered', new Date(animal.created_at).toLocaleDateString()],
-                  ].map(([label, value]) => (
-                    <div key={label} className="animal-identity-field">
-                      <span className="animal-identity-label">{label}</span>
-                      <span className="animal-identity-value">{value}</span>
-                    </div>
-                  ))}
-                </div>
-                
-                {animal.notes && (
-                  <div className="animal-detail-notes">
-                    <span className="animal-identity-label">Notes</span>
-                    <p>
-                      <CollapsibleText text={animal.notes} collapsedLength={180} />
-                    </p>
-                  </div>
-                )}
-            </div>
+            <section className="glass-card animal-info-card">
+              <h2 className="detail-section-title">
+                <Beef size={20} />
+                Animal Details
+              </h2>
+              <AnimalFields fields={[
+                ['Species', animal.species],
+                ['Breed', animal.breed || 'N/A'],
+                ['Gender', animal.gender],
+                ['Date of Birth', animal.date_of_birth || 'N/A'],
+                ['Weight', animal.weight ? `${animal.weight} kg` : 'N/A'],
+                ['Growth Stage', animal.growth_stage || 'N/A'],
+              ]} />
+            </section>
 
-            {/* Summary Section */}
+            <section className="glass-card animal-info-card animal-registration-card">
+              <h2 className="detail-section-title">
+                <ClipboardList size={20} />
+                Registration
+              </h2>
+              <AnimalFields fields={[
+                ['UID', animal.animal_uid],
+                ['Name', animal.name || 'N/A'],
+                ['Status', animal.status],
+                ['Owner', animal.owner_name],
+                ['Registered', new Date(animal.created_at).toLocaleDateString()],
+              ]} />
+              {animal.notes && (
+                <div className="animal-detail-notes">
+                  <span className="animal-identity-label">Notes</span>
+                  <p>
+                    <CollapsibleText text={animal.notes} collapsedLength={180} />
+                  </p>
+                </div>
+              )}
+            </section>
+
             <div className="glass-card animal-summary-card">
-              <h3 className="detail-section-title">
+              <h2 className="detail-section-title">
                 <Activity size={20} />
                 Records
-              </h3>
+              </h2>
               <div className="animal-summary-list">
                 {[
                   { label: 'Health Records', count: animal.health_records_count },

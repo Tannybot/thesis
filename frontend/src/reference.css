@@ -506,38 +506,121 @@ body { font-size: 14px; line-height: 1.58; }
 }
 
 /* Animal profile, record tabs and traceability. */
-.animal-detail-tabs, .animal-detail-content { margin-top: 0; }
-.animal-detail-tabs { padding-bottom: 0; }
-.animal-detail-tab { flex: none; white-space: nowrap; }
-.animal-detail-chip { max-width: 100%; overflow-wrap: anywhere; }
-.animal-detail-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 26%); gap: var(--board-gap); }
+.animal-detail-top, .animal-detail-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 35.5%;
+  gap: var(--board-gap);
+}
+.animal-detail-overview { grid-template-columns: repeat(2, minmax(0, 1fr)) 35.5%; }
+.animal-detail-header {
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: var(--board-pad);
+}
+.animal-detail-hero {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  min-height: 0;
+}
+.animal-detail-metrics, .animal-detail-meta {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+}
+.animal-detail-metrics { grid-auto-columns: minmax(128px, 1fr); max-width: 42cqi; }
+.animal-detail-metrics:empty { display: none; }
+.animal-detail-chip {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  padding: 12px 16px;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.animal-detail-chip strong { max-width: 100%; }
+.animal-detail-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  gap: 10px;
+}
+.animal-detail-tab { min-width: 0; justify-content: flex-start; min-height: 52px; }
+.animal-detail-tab svg { flex-shrink: 0; }
+.animal-detail-tab-count { margin-left: auto; }
+.animal-detail-qr {
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: 16px;
+}
+.animal-detail-qr .detail-section-title { justify-self: start; margin: 0; }
+.animal-detail-qr-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, clamp(172px, 16vw, 248px));
+  height: auto;
+  aspect-ratio: 1 / 1.1;
+  padding: 4px;
+}
+.animal-detail-qr-box img { width: 100%; height: 100%; object-fit: contain; }
+.animal-detail-qr-actions { width: 100%; gap: 10px; }
+.animal-detail-qr-actions .btn { flex: 1; min-width: 0; }
+.animal-detail-content { margin-top: 0; }
 .animal-summary-card { width: auto; }
-.animal-identity-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr)); gap: 16px; }
+.animal-info-card { display: flex; flex-direction: column; }
+.animal-identity-grid {
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.animal-registration-card .animal-identity-field:first-child { grid-column: 1 / -1; }
 .detail-section-title { margin-bottom: 16px; }
-.animal-detail-notes { margin-top: 16px; padding-top: 16px; }
+.animal-detail-notes { margin-top: 16px; padding-top: 16px; overflow-wrap: anywhere; }
 .timeline-item .flex { flex-wrap: wrap; }
 .qr-fullscreen-code { width: min(100%, 72vw, 50dvh, 460px); }
 .qr-fullscreen-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
-@media (min-width: 640px) {
-  .animal-detail-hero { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .animal-detail-qr { justify-items: center; }
+@container (max-width: 660px) {
+  .animal-detail-hero { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+  .animal-detail-metrics { grid-column: 1 / -1; grid-auto-columns: minmax(0, 1fr); max-width: none; }
+  .animal-detail-chip { padding: 10px 12px; }
+  .animal-detail-tabs { gap: 8px; }
+  .animal-detail-tab { flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px; }
+  .animal-detail-tab-count { margin-left: 0; }
 }
-@media (min-width: 640px) and (max-width: 1079px) {
-  .animal-detail-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .animal-detail-tab { justify-content: center; }
+@container (max-width: 510px) {
+  .animal-detail-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 390px) {
+  .animal-detail-meta { grid-auto-flow: row; gap: 6px; }
+  .animal-detail-meta .animal-detail-chip { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+  .animal-detail-meta strong { text-align: right; }
+}
+@media (max-width: 969px) {
+  .animal-detail-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .animal-summary-card { grid-column: 1 / -1; }
+  .animal-summary-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
-  .animal-detail-overview { grid-template-columns: minmax(0, 1fr); }
+  .animal-detail-top { grid-template-columns: minmax(0, 1fr); }
+  .animal-detail-qr { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; }
+  .animal-detail-qr-box { grid-area: 1 / 1 / 3; width: 118px; }
+  .animal-detail-qr-actions { flex-wrap: wrap; }
+  .animal-detail-qr-actions .btn { flex-basis: 90px; }
 }
 @media (max-width: 639px) {
-  .animal-detail-hero { grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
-  .animal-detail-copy { display: contents; }
-  .animal-detail-icon { grid-row: span 2; }
-  .animal-detail-uid { margin-top: 0; }
-  .animal-detail-meta, .animal-detail-qr { grid-column: 1 / -1; }
-  .animal-detail-qr { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
-  .animal-detail-qr-actions { flex-wrap: wrap; justify-content: center; }
+  .animal-detail-overview, .animal-summary-list { grid-template-columns: minmax(0, 1fr); }
   .qr-fullscreen-panel { padding-top: 66px; }
+}
+@media (max-width: 379px) {
+  .animal-detail-qr-box { width: 96px; }
+  .animal-detail-hero { gap: 8px; }
+  .animal-detail-chip { padding-inline: 8px; }
 }
 
 .movement-list {

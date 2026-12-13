@@ -9,7 +9,21 @@ import PageSkeleton from '@/components/ui/PageSkeleton';
 import PageHeader from '@/components/ui/PageHeader';
 import Dialog from '@/components/ui/Dialog';
 
-const speciesOptions = ['', 'cattle', 'goat', 'sheep', 'pig', 'poultry'];
+const breedsBySpecies: Record<string, string[]> = {
+  cattle: ['Angus', 'Brahman', 'Charolais', 'Hereford', 'Holstein', 'Jersey', 'Limousin', 'Simmental'],
+  goat: ['Alpine', 'Anglo-Nubian', 'Boer', 'LaMancha', 'Philippine Native', 'Saanen', 'Toggenburg'],
+  sheep: ['Dorper', 'Hampshire', 'Katahdin', 'Merino', 'Rambouillet', 'Suffolk'],
+  pig: ['Berkshire', 'Duroc', 'Hampshire', 'Landrace', 'Large White', 'Philippine Native', 'Pietrain'],
+  poultry: ['Australorp', 'Brahma', 'Leghorn', 'Orpington', 'Pekin Duck', 'Plymouth Rock', 'Rhode Island Red', 'Silkie'],
+  dog: [
+    'Beagle', 'Chihuahua', 'Dachshund', 'French Bulldog', 'German Shepherd', 'Golden Retriever',
+    'Labrador Retriever', 'Pomeranian', 'Poodle', 'Pug', 'Shih Tzu', 'Siberian Husky',
+  ],
+};
+
+const speciesOptions = Object.keys(breedsBySpecies).map((species) => (
+  <option key={species} value={species}>{species.charAt(0).toUpperCase() + species.slice(1)}</option>
+));
 const statusOptions = ['', 'active', 'sold', 'deceased', 'transferred'];
 
 function animalTitle(animal: Animal) {
@@ -166,9 +180,7 @@ export default function AnimalsPage() {
               id="species-filter"
             >
               <option value="">All Species</option>
-              {speciesOptions.filter(Boolean).map((s) => (
-                <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
-              ))}
+              {speciesOptions}
             </select>
             <select
               className="input-field"
@@ -443,6 +455,7 @@ function CreateAnimalModal({ onClose, onCreated }: { onClose: () => void; onCrea
     name: '', species: 'cattle', breed: '', gender: 'male',
     weight: '', growth_stage: 'weaner', date_of_birth: '', notes: '',
   });
+  const [customBreed, setCustomBreed] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -453,6 +466,7 @@ function CreateAnimalModal({ onClose, onCreated }: { onClose: () => void; onCrea
     try {
       await api.post('/animals/', {
         ...formData,
+        breed: formData.breed === 'other' ? customBreed.trim() : formData.breed,
         weight: formData.weight ? parseFloat(formData.weight) : null,
         date_of_birth: formData.date_of_birth || null,
       });
@@ -484,20 +498,34 @@ function CreateAnimalModal({ onClose, onCreated }: { onClose: () => void; onCrea
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
               </div>
               <div>
-                <label className="input-label">Species *</label>
-                <select className="input-field" value={formData.species}
-                  onChange={(e) => setFormData({ ...formData, species: e.target.value })} required>
-                  <option value="cattle">Cattle</option>
-                  <option value="goat">Goat</option>
-                  <option value="sheep">Sheep</option>
-                  <option value="pig">Pig</option>
-                  <option value="poultry">Poultry</option>
+                <label className="input-label" htmlFor="animal-species">Species *</label>
+                <select id="animal-species" className="input-field" value={formData.species}
+                  onChange={(e) => {
+                    setFormData({ ...formData, species: e.target.value, breed: '' });
+                    setCustomBreed('');
+                  }} required>
+                  {speciesOptions}
                 </select>
               </div>
               <div>
-                <label className="input-label">Breed</label>
-                <input className="input-field" placeholder="e.g., Angus" value={formData.breed}
-                  onChange={(e) => setFormData({ ...formData, breed: e.target.value })} />
+                <label className="input-label" htmlFor="animal-breed">Breed</label>
+                <select id="animal-breed" className="input-field" value={formData.breed}
+                  onChange={(e) => setFormData({ ...formData, breed: e.target.value })}>
+                  <option value="">Select a breed</option>
+                  {breedsBySpecies[formData.species].map((breed) => (
+                    <option key={breed} value={breed}>{breed}</option>
+                  ))}
+                  <option value="Mixed breed">Mixed breed</option>
+                  <option value="other">Other (specify)</option>
+                </select>
+                {formData.breed === 'other' && (
+                  <div className="mt-3">
+                    <label className="input-label" htmlFor="animal-custom-breed">Breed name *</label>
+                    <input id="animal-custom-breed" className="input-field" placeholder="Enter breed name"
+                      value={customBreed} onChange={(e) => setCustomBreed(e.target.value)}
+                      maxLength={100} pattern=".*\S.*" required />
+                  </div>
+                )}
               </div>
               <div>
                 <label className="input-label">Gender *</label>
