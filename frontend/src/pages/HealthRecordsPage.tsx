@@ -5,6 +5,7 @@ import { loadAllAnimals } from '@/lib/animals';
 import type { HealthRecord, Animal, RecordPage } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import PageHeader from '@/components/ui/PageHeader';
 import Dialog from '@/components/ui/Dialog';
 import RecordPagination from '@/components/ui/RecordPagination';
 
@@ -37,14 +38,11 @@ export default function HealthRecordsPage() {
 
   return (
     <div className="page-shell">
-      <div className="page-toolbar">
-        <div className="page-header">
-          <h1 className="page-title">Health Records</h1>
-        </div>
+      <PageHeader title="Health Records">
         <button className="btn btn-primary page-toolbar-action" onClick={() => setShowModal(true)} id="add-health-record-btn">
           <Plus size={18} /> Add Record
         </button>
-      </div>
+      </PageHeader>
 
       {error && <div className="form-error" role="alert">{error}</div>}
 

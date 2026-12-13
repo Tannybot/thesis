@@ -8,6 +8,7 @@ import api from '@/lib/api';
 import type { AnimalDetail, HealthRecord, Treatment, Vaccination, Movement, TimelineEvent } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import PageHeader from '@/components/ui/PageHeader';
 
 export default function AnimalDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -127,11 +128,11 @@ export default function AnimalDetailPage() {
   }
 
   if (loading) {
-    return <PageSkeleton variant="cards" />;
+    return <><PageHeader /><PageSkeleton variant="cards" /></>;
   }
 
   if (!animal) {
-    return <div className="empty-state glass-card" role="alert"><p>{error || 'Animal not found'}</p></div>;
+    return <><PageHeader /><div className="empty-state glass-card" role="alert"><p>{error || 'Animal not found'}</p></div></>;
   }
 
   const tabs = [
@@ -147,14 +148,12 @@ export default function AnimalDetailPage() {
   return (
     <>
     <div className="page-shell print:hidden">
+      <PageHeader>
+        <Link to="/animals" className="animal-detail-back inline-flex items-center gap-2 text-sm">
+          <ArrowLeft size={16} /> Back to Animals
+        </Link>
+      </PageHeader>
       {error && <div className="form-error" role="alert">{error}</div>}
-      {/* Breadcrumb */}
-      <Link
-        to="/animals"
-        className="animal-detail-back inline-flex items-center gap-2 text-sm"
-      >
-        <ArrowLeft size={16} /> Back to Animals
-      </Link>
 
       {/* Header */}
       <div className="glass-card animal-detail-header">
@@ -250,7 +249,7 @@ export default function AnimalDetailPage() {
       {/* Tab content */}
       <div className="animate-in animal-detail-content">
         {activeTab === 'overview' && (
-          <div className="flex flex-col xl:flex-row gap-6">
+          <div className="animal-detail-overview">
             {/* Details Section */}
             <div className="glass-card flex-1">
                 <h3 className="detail-section-title">
@@ -313,7 +312,7 @@ export default function AnimalDetailPage() {
         )}
 
         {activeTab === 'health' && (
-          <div className="glass-card overflow-x-auto min-w-0">
+          <div className="glass-card table-wrapper min-w-0">
             <table className="data-table">
               <thead>
                 <tr><th>Date</th><th>Type</th><th>Description</th><th>Severity</th><th>Diagnosis</th><th>Recorded By</th></tr>
@@ -337,7 +336,7 @@ export default function AnimalDetailPage() {
         )}
 
         {activeTab === 'treatments' && (
-          <div className="glass-card overflow-x-auto min-w-0">
+          <div className="glass-card table-wrapper min-w-0">
             <table className="data-table">
               <thead>
                 <tr><th>Date</th><th>Type</th><th>Medication</th><th>Dosage</th><th>Administered By</th><th>Next Date</th></tr>
@@ -361,7 +360,7 @@ export default function AnimalDetailPage() {
         )}
 
         {activeTab === 'vaccinations' && (
-          <div className="glass-card overflow-x-auto min-w-0">
+          <div className="glass-card table-wrapper min-w-0">
             <table className="data-table">
               <thead>
                 <tr><th>Date</th><th>Vaccine</th><th>Batch #</th><th>Administered By</th><th>Next Due</th></tr>
@@ -384,7 +383,7 @@ export default function AnimalDetailPage() {
         )}
 
         {activeTab === 'supply-chain' && (
-          <div className="glass-card overflow-x-auto min-w-0">
+          <div className="glass-card table-wrapper min-w-0">
             <table className="data-table">
               <thead>
                 <tr><th>Date</th><th>Type</th><th>From</th><th>To</th><th>Handler</th><th>Transport</th><th>Purpose</th></tr>

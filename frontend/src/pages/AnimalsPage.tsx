@@ -6,6 +6,7 @@ import api from '@/lib/api';
 import type { Animal, PaginatedResponse } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import PageHeader from '@/components/ui/PageHeader';
 import Dialog from '@/components/ui/Dialog';
 
 const speciesOptions = ['', 'cattle', 'goat', 'sheep', 'pig', 'poultry'];
@@ -141,18 +142,14 @@ export default function AnimalsPage() {
 
   return (
     <div className="page-shell">
-      <div className="page-toolbar">
-        <div className="page-header">
-          <h1 className="page-title">Animals</h1>
-          <p className="page-subtitle">{total} registered</p>
-        </div>
+      <PageHeader title="Animals" subtitle={`${total} registered`}>
         {!isAdmin && (
           <button className="btn btn-primary page-toolbar-action" onClick={() => setShowCreateModal(true)} id="register-animal-btn">
             <Plus size={18} />
             Register Animal
           </button>
         )}
-      </div>
+      </PageHeader>
 
       <div className="glass-card animal-filter-card">
         <form onSubmit={handleSearch} className="filter-bar">
@@ -238,18 +235,16 @@ export default function AnimalsPage() {
                 id={`animal-card-${animal.id}`}
               >
                 <Link to={`/animals/${animal.id}`} className="animal-card-link">
-                  <div className="animal-card-top">
-                    <span className={getStatusBadge(animal.status)}>{animal.status}</span>
-                    <div className="animal-card-heading">
-                      <div className="animal-icon">
-                        <Beef size={28} />
-                      </div>
-                      <div className="animal-card-identity">
-                        <h3 className="animal-card-title">{animalTitle(animal)}</h3>
-                        <p className="animal-card-uid">#{animal.animal_uid}</p>
-                        <p className="animal-card-species">{animal.species}</p>
-                      </div>
+                  <div className="animal-card-heading">
+                    <div className="animal-icon">
+                      <Beef size={28} />
                     </div>
+                    <div className="animal-card-identity">
+                      <h3 className="animal-card-title">{animalTitle(animal)}</h3>
+                      <p className="animal-card-uid">#{animal.animal_uid}</p>
+                      <p className="animal-card-species">{animal.species}</p>
+                    </div>
+                    <span className={getStatusBadge(animal.status)}>{animal.status}</span>
                   </div>
 
                   <div className="animal-meta-grid">
@@ -267,7 +262,7 @@ export default function AnimalsPage() {
                         <span className="animal-meta-value">{animal.weight ? `${animal.weight} kg` : 'N/A'}</span>
                       </span>
                     </div>
-                    <div className="animal-meta" style={{ gridColumn: '1 / -1' }}>
+                    <div className="animal-meta">
                       <span className="animal-meta-icon"><TrendingUp size={16} /></span>
                       <span className="animal-meta-copy">
                         <span className="animal-meta-label">Stage / Gender</span>
@@ -304,7 +299,7 @@ export default function AnimalsPage() {
           </div>
 
           {total > 20 && (
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <button className="btn btn-secondary btn-sm" disabled={page === 1} onClick={() => setPage(page - 1)}>
                 Previous
               </button>

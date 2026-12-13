@@ -1,14 +1,11 @@
 import { Suspense, useState } from 'react';
-import { Link, Outlet, Navigate, useLocation } from 'react-router-dom';
+import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import Sidebar from './Sidebar';
-import NotificationCenter from './NotificationCenter';
-import ProfileMenu from './ProfileMenu';
-import SearchCommand from './SearchCommand';
 import TopNav from './TopNav';
+import PageHeader from '@/components/ui/PageHeader';
 import MobileNav from './MobileNav';
 import PageSkeleton from '@/components/ui/PageSkeleton';
-import AppLogo from '@/components/ui/AppLogo';
 
 export default function AppLayout() {
   const { isAuthenticated, isLoading, user } = useAuth();
@@ -33,31 +30,22 @@ export default function AppLayout() {
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   return (
-    <div className={`app-layout${sidebarCollapsed ? ' sidebar-collapsed' : ''}${overview ? ' overview-layout' : ''}`}>
+    <div className={`app-layout${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <Sidebar collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((current) => !current)} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
+      <TopNav />
       <div className="app-main">
-        <header className="app-header">
-          <Link to="/" className="top-brand" aria-label="HerdScan overview">
-            <AppLogo />
-            <span>HerdScan</span>
-          </Link>
-          <TopNav />
-          {overview && (
+        {overview && (
+          <PageHeader>
             <div className="overview-welcome">
               <h1>{greeting}{user?.full_name?.trim() && `, ${user.full_name.trim()}`}</h1>
               <p>HerdScan · Livestock overview</p>
             </div>
-          )}
-          <div className="top-tools">
-            <SearchCommand />
-            <NotificationCenter />
-            <ProfileMenu />
-          </div>
-        </header>
+          </PageHeader>
+        )}
 
         <main className="app-content" id="main-content" tabIndex={-1}>
-          <Suspense fallback={<PageSkeleton />}><Outlet /></Suspense>
+          <Suspense fallback={<>{!overview && <PageHeader />}<PageSkeleton /></>}><Outlet /></Suspense>
         </main>
       </div>
       <MobileNav mobileOpen={mobileOpen} onOpenMenu={() => setMobileOpen(true)} />

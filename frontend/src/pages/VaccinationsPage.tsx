@@ -4,6 +4,7 @@ import api from '@/lib/api';
 import { loadAllAnimals } from '@/lib/animals';
 import type { Vaccination, Animal, RecordPage } from '@/types';
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import PageHeader from '@/components/ui/PageHeader';
 import Dialog from '@/components/ui/Dialog';
 import RecordPagination from '@/components/ui/RecordPagination';
 
@@ -36,14 +37,11 @@ export default function VaccinationsPage() {
 
   return (
     <div className="page-shell">
-      <div className="page-toolbar">
-        <div className="page-header">
-          <h1 className="page-title">Vaccinations</h1>
-        </div>
+      <PageHeader title="Vaccinations">
         <button className="btn btn-primary page-toolbar-action" onClick={() => setShowModal(true)} id="add-vaccination-btn">
           <Plus size={18} /> Log Vaccination
         </button>
-      </div>
+      </PageHeader>
 
       {error && <div className="form-error" role="alert">{error}</div>}
 

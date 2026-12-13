@@ -5,6 +5,7 @@ import type { User } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { Navigate } from 'react-router-dom';
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import PageHeader from '@/components/ui/PageHeader';
 
 export default function UsersPage() {
   const { isAdmin, user: currentUser } = useAuth();
@@ -43,9 +44,7 @@ export default function UsersPage() {
 
   return (
     <div className="page-shell">
-      <div className="page-header">
-        <h1 className="page-title">Users</h1>
-      </div>
+      <PageHeader title="Users" />
 
       {error && <div className="form-error" role="alert">{error}</div>}
 

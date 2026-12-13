@@ -5,6 +5,7 @@ import { loadAllAnimals } from '@/lib/animals';
 import type { Movement, Animal, RecordPage } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
 import PageSkeleton from '@/components/ui/PageSkeleton';
+import PageHeader from '@/components/ui/PageHeader';
 import Dialog from '@/components/ui/Dialog';
 import RecordPagination from '@/components/ui/RecordPagination';
 
@@ -44,14 +45,11 @@ export default function SupplyChainPage() {
 
   return (
     <div className="page-shell">
-      <div className="page-toolbar">
-        <div className="page-header">
-          <h1 className="page-title">Supply Chain</h1>
-        </div>
+      <PageHeader title="Supply Chain">
         <button className="btn btn-primary page-toolbar-action" onClick={() => setShowModal(true)} id="add-movement-btn">
           <Plus size={18} /> Log Movement
         </button>
-      </div>
+      </PageHeader>
 
       {error && <div className="form-error" role="alert">{error}</div>}
 
