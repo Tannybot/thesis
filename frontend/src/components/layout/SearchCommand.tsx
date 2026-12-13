@@ -78,7 +78,7 @@ export default function SearchCommand() {
       <input
         ref={inputRef}
         type="text"
-        placeholder="Search records..."
+        placeholder="Search..."
         className="input-field search-command-input"
         id="global-search"
         value={query}
