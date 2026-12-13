@@ -18,7 +18,7 @@ from app.middleware.security import SecurityMiddleware
 from app.models import *  # noqa: F401, F403 — import all models for table creation
 
 # Import all routers
-from app.routers import auth, users, animals, health_records, treatments, vaccinations, movements, qr_codes, dashboard
+from app.routers import auth, users, animals, animal_photos, health_records, treatments, vaccinations, movements, qr_codes, dashboard
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -153,6 +153,7 @@ async def invalid_input(request: Request, exc: RequestValidationError):
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(animals.router)
+app.include_router(animal_photos.router)
 app.include_router(health_records.router)
 app.include_router(treatments.router)
 app.include_router(vaccinations.router)

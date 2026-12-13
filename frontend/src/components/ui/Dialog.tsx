@@ -1,7 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 
 export default function Dialog({ children, label, onClose }: { children: ReactNode; label: string; onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Keep focus in the current field when the close guard changes during typing.
+  const closeOnEscape = useEffectEvent(onClose);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -11,7 +13,7 @@ export default function Dialog({ children, label, onClose }: { children: ReactNo
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        onClose();
+        closeOnEscape();
         return;
       }
       if (event.key !== 'Tab' || !dialogRef.current) return;
@@ -36,7 +38,7 @@ export default function Dialog({ children, label, onClose }: { children: ReactNo
       document.removeEventListener('keydown', handleKeyDown);
       previousFocus?.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>

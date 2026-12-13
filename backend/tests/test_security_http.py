@@ -1,10 +1,12 @@
 """Contract checks against a disposable in-memory application database."""
 import secrets
+from io import BytesIO
 import unittest
 from unittest.mock import patch
 
 import bcrypt
 from fastapi.testclient import TestClient
+from PIL import Image
 from pydantic import ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -13,6 +15,7 @@ from sqlalchemy.pool import StaticPool
 from app.config import Settings, settings
 from app.database import Base, get_db
 from app.main import app
+from app.models.animal import Animal, AnimalPhoto
 from app.middleware.security import InMemoryRateLimiter
 from app.models.role import Role
 from app.models.user import User
@@ -58,6 +61,64 @@ class SecurityHTTPTests(unittest.TestCase):
             account = db.query(User).one()
             self.assertEqual(account.role.name, "user")
             self.assertTrue(account.hashed_password.startswith("$argon2id$"))
+
+    def test_private_photo_lifecycle_and_animal_deletion(self):
+        self.register()
+        with self.sessions() as db:
+            owner = db.query(User).one()
+            for uid in ("LV-GOAT-2026-ABC123", "LV-GOAT-2026-ABC124"):
+                db.add(Animal(animal_uid=uid, species="goat", gender="female",
+                              owner_id=owner.id, registered_by=owner.id))
+            db.commit()
+        path = "/api/animals/1/photos"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        headers = {"Authorization": "Bearer " + self.login()["access_token"]}
+        upload = {**headers, "Content-Type": "image/jpeg"}
+        invalid = self.client.post(path, headers=upload, content=b"invalid image")
+        self.assertEqual(invalid.status_code, 422)
+        buffer = BytesIO()
+        exif = Image.Exif()
+        exif[270] = "Private metadata"
+        Image.new("RGB", (600, 400), "blue").save(buffer, "JPEG", exif=exif)
+        content = buffer.getvalue()
+        result = self.client.post(path, headers=upload, content=content)
+        self.assertEqual(result.status_code, 201)
+        info = result.json()
+        self.assertTrue(info["thumbnail"])
+        self.assertNotIn("image", info)
+        photo = f"{path}/{info['id']}"
+        with patch("app.routers.animal_photos.PHOTO_LIMIT", 1):
+            self.assertEqual(self.client.post(path, headers=upload, content=content).status_code, 409)
+        response = self.client.get(photo, headers=headers)
+        self.assertEqual(response.headers["content-type"], "image/jpeg")
+        with Image.open(BytesIO(response.content)) as image:
+            self.assertEqual(image.size, (600, 400))
+            self.assertFalse(image.getexif())
+        self.assertEqual(self.client.get(photo.replace("/1/photos", "/2/photos"), headers=headers).status_code, 404)
+        caption = {"caption": "  Week two  "}
+        self.assertEqual(self.client.put(photo, headers=headers, json=caption).status_code, 200)
+        gallery = self.client.get(path, headers=headers).json()
+        self.assertEqual(gallery["photos"][0]["caption"], "Week two")
+        self.assertNotIn("photos", self.client.get("/api/trace/LV-GOAT-2026-ABC123").json()["animal"])
+
+        self.credentials["email"] = "other@example.org"
+        self.register()
+        other = {"Authorization": "Bearer " + self.login()["access_token"]}
+        self.assertEqual(self.client.get(path, headers=other).status_code, 403)
+        self.assertEqual(self.client.get(photo, headers=other).status_code, 403)
+        self.assertEqual(self.client.post(path, headers={**upload, **other}, content=content).status_code, 403)
+        self.assertEqual(self.client.put(photo, headers=other, json=caption).status_code, 403)
+        self.assertEqual(self.client.delete(photo, headers=other).status_code, 403)
+        with self.sessions() as db:
+            db.query(User).filter_by(email=self.credentials["email"]).one().role = db.query(Role).filter_by(name="admin").one()
+            db.commit()
+        self.assertEqual(self.client.get(photo, headers=other).status_code, 200)
+        self.assertEqual(self.client.delete(photo, headers=headers).status_code, 204)
+        self.assertEqual(self.client.get(photo, headers=headers).status_code, 404)
+        self.assertEqual(self.client.post(path, headers=upload, content=content).status_code, 201)
+        self.assertEqual(self.client.delete("/api/animals/1", headers=headers).status_code, 200)
+        with self.sessions() as db:
+            self.assertEqual(db.query(AnimalPhoto).count(), 0)
 
     def test_cookie_session_requires_browser_headers_and_revokes_on_logout(self):
         self.register()

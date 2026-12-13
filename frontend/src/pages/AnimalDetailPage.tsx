@@ -10,6 +10,7 @@ import type { AnimalDetail, HealthRecord, Treatment, Vaccination, Movement, Time
 import CollapsibleText from '@/components/ui/CollapsibleText';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import PageHeader from '@/components/ui/PageHeader';
+import AnimalGallery from '@/components/AnimalGallery';
 
 function AnimalFields({ fields }: { fields: [string, string][] }) {
   return (
@@ -269,6 +270,10 @@ export default function AnimalDetailPage() {
           </div>
           {qrBroken && <p className="text-sm" role="alert">QR code unavailable</p>}
         </section>
+      </div>
+
+      <div hidden={activeTab !== 'overview'}>
+        <AnimalGallery key={animal.id} animalId={animal.id} uid={animal.animal_uid} />
       </div>
 
       {/* Tab content */}

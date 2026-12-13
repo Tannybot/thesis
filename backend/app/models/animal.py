@@ -1,6 +1,6 @@
 """Animal model — core entity for livestock tracking."""
-from sqlalchemy import Column, Integer, String, Float, Date, DateTime, ForeignKey, Text
-from sqlalchemy.orm import relationship
+from sqlalchemy import Column, Integer, String, Float, Date, DateTime, ForeignKey, LargeBinary, Text
+from sqlalchemy.orm import deferred, relationship
 from datetime import datetime, timezone
 from app.database import Base
 
@@ -41,6 +41,19 @@ class Animal(Base):
                               cascade="all, delete-orphan")
     qr_code = relationship("QRCode", back_populates="animal", uselist=False,
                             cascade="all, delete-orphan")
+    photos = relationship("AnimalPhoto", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<Animal(id={self.id}, uid='{self.animal_uid}', species='{self.species}')>"
+
+
+class AnimalPhoto(Base):
+    __tablename__ = "animal_photos"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    animal_id = Column(Integer, ForeignKey("animals.id", ondelete="CASCADE"), nullable=False, index=True)
+    caption = Column(String(200), nullable=False, default="")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    thumbnail = Column(LargeBinary, nullable=False)
+    image = deferred(Column(LargeBinary, nullable=False))

@@ -411,7 +411,7 @@ function AnimalActionDialog({
           </div>
           {deleting ? (
             <p className="text-sm">
-              This permanently deletes the animal, its QR code, and all linked health, treatment,
+              This permanently deletes the animal, its photos, its QR code, and all linked health, treatment,
               vaccination, and movement records. This cannot be undone.
             </p>
           ) : (
