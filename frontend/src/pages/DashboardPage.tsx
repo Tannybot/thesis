@@ -8,6 +8,7 @@ import {
   PawPrint,
   ShieldCheck,
   Syringe,
+  Sun,
   Users,
   PlusCircle,
   ClipboardList,
@@ -119,10 +120,35 @@ export default function DashboardPage() {
     { label: 'Health Alerts', value: stats.health_alerts, icon: AlertTriangle, tone: 'var(--amber)', visual: 'records' as const },
     { label: 'Due Vaccinations', value: stats.upcoming_vaccinations, icon: Syringe, tone: 'var(--rose)', visual: 'activity' as const },
   ];
+  const mobileStats = [
+    { label: 'Active animals', value: stats.active_animals, note: `${activePercent}% of herd`, visual: 'ring', icon: PawPrint },
+    { label: 'Needs attention', value: pendingRecords, note: 'Alerts and vaccinations', visual: 'gauge', icon: HeartPulse },
+    { label: 'Recent events', value: activities.length, note: 'Latest herd activity', visual: 'bars', icon: Activity },
+    { label: isAdmin ? 'New this month' : 'Due vaccinations', value: isAdmin ? stats.recent_registrations : stats.upcoming_vaccinations, note: isAdmin ? 'Animals registered' : 'Upcoming doses', visual: 'sun', icon: isAdmin ? Sun : Syringe },
+  ];
 
   return (
     <div className="page-shell dashboard-page">
       <PageHeader eyebrow={<span className="page-eyebrow">Livestock monitoring</span>} title="Livestock overview" />
+
+      <div className="dashboard-mobile-summary">
+        <h1>{stats.total_animals}</h1>
+        <p>Total animals <span aria-hidden="true">•</span> All time</p>
+      </div>
+      <div className="dashboard-mobile-stats">
+        {mobileStats.map((item) => (
+          <div className="mobile-stat-card" key={item.label}>
+            <p className="mobile-stat-label">{item.label}</p>
+            <div className={`mobile-stat-visual mobile-stat-${item.visual}`} style={{ '--mobile-progress': `${activePercent}%` } as CSSProperties} aria-hidden="true">
+              {item.visual === 'bars' ? <div className="mobile-stat-bars"><i /><i /><i /><i /><i /></div> : <item.icon size={36} />}
+            </div>
+            <div className="mobile-stat-reading">
+              <strong>{item.value}</strong>
+              <small>{item.note}</small>
+            </div>
+          </div>
+        ))}
+      </div>
 
       <div className="dashboard-bento">
         <section className="page-section dashboard-bento-health">

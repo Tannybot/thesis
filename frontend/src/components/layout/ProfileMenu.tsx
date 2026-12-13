@@ -107,6 +107,7 @@ export default function ProfileMenu() {
         aria-label="Open profile menu"
       >
         <span className="avatar">{avatarContent}</span>
+        <Settings size={18} className="mobile-settings-icon" aria-hidden="true" />
         <span className="profile-trigger-copy">
           <span>{user?.full_name}</span>
           <small>{user?.role_name}</small>

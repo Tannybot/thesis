@@ -6,6 +6,7 @@ import NotificationCenter from './NotificationCenter';
 import ProfileMenu from './ProfileMenu';
 import SearchCommand from './SearchCommand';
 import TopNav from './TopNav';
+import MobileNav from './MobileNav';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import AppLogo from '@/components/ui/AppLogo';
 
@@ -13,6 +14,7 @@ export default function AppLayout() {
   const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -29,7 +31,7 @@ export default function AppLayout() {
   return (
     <div className={`app-layout${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <Sidebar collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((current) => !current)} />
+      <Sidebar collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((current) => !current)} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
       <div className="app-main">
         <header className="app-header">
           <Link to="/" className="top-brand" aria-label="HerdScan overview">
@@ -48,6 +50,7 @@ export default function AppLayout() {
           <Suspense fallback={<PageSkeleton />}><Outlet /></Suspense>
         </main>
       </div>
+      <MobileNav mobileOpen={mobileOpen} onOpenMenu={() => setMobileOpen(true)} />
     </div>
   );
 }

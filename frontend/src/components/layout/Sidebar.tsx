@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Activity,
@@ -13,9 +14,8 @@ import { useAuth } from '@/hooks/useAuth';
 import AppLogo from '@/components/ui/AppLogo';
 import { adminItems, navItems } from './navigation';
 
-export default function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: boolean; onToggleCollapsed: () => void }) {
+export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, setMobileOpen }: { collapsed: boolean; onToggleCollapsed: () => void; mobileOpen: boolean; setMobileOpen: Dispatch<SetStateAction<boolean>> }) {
   const { user, isAdmin, logout } = useAuth();
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -24,7 +24,7 @@ export default function Sidebar({ collapsed, onToggleCollapsed }: { collapsed: b
     }
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [mobileOpen]);
+  }, [mobileOpen, setMobileOpen]);
 
   return (
     <>
