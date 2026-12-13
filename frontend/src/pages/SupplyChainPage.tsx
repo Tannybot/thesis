@@ -30,7 +30,7 @@ export default function SupplyChainPage() {
       setAnimals(allAnimals);
       setMovements(movementsRes.data.records);
       setTotal(movementsRes.data.total);
-    } catch (err) { console.error(err); setError('Could not load movements.'); }
+    } catch { setError('Could not load movements.'); }
     finally { setLoading(false); }
   }, [page]);
 
@@ -136,7 +136,7 @@ function AddMovementModal({ animals, onClose, onCreated }: { animals: Animal[]; 
         buyer_info: form.buyer_info || null,
       });
       onCreated();
-    } catch (err) { console.error(err); setError('Could not save movement.'); }
+    } catch { setError('Could not save movement.'); }
     finally { setSubmitting(false); }
   }
 

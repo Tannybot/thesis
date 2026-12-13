@@ -31,4 +31,14 @@ class User(Base):
                                       foreign_keys="Animal.registered_by")
 
     def __repr__(self):
-        return f"<User(id={self.id}, email='{self.email}')>"
+        return f"<User(id={self.id})>"
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+
+    id = Column(String(64), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    refresh_hash = Column(String(64), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    revoked = Column(Boolean, nullable=False, default=False)

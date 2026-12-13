@@ -4,24 +4,24 @@ from datetime import datetime
 from typing import Optional, Literal
 
 
-class MovementCreate(BaseModel):
-    animal_id: int
+class MovementCreate(BaseModel, extra="forbid", str_strip_whitespace=True):
+    animal_id: int = Field(gt=0, le=2147483647)
     movement_type: Literal["transfer", "transport", "sale", "slaughter"]
-    from_location: str = Field(..., min_length=1)
-    to_location: str = Field(..., min_length=1)
+    from_location: str = Field(..., min_length=1, max_length=255)
+    to_location: str = Field(..., min_length=1, max_length=255)
     departure_date: datetime
     arrival_date: Optional[datetime] = None
-    handler: Optional[str] = None
-    transport_method: Optional[str] = None
-    purpose: Optional[str] = None
-    buyer_info: Optional[str] = None
-    notes: Optional[str] = None
+    handler: Optional[str] = Field(None, max_length=255)
+    transport_method: Optional[str] = Field(None, max_length=100)
+    purpose: Optional[str] = Field(None, max_length=255)
+    buyer_info: Optional[str] = Field(None, max_length=500)
+    notes: Optional[str] = Field(None, max_length=8000)
 
 
-class MovementUpdate(BaseModel):
+class MovementUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
     arrival_date: Optional[datetime] = None
-    handler: Optional[str] = None
-    notes: Optional[str] = None
+    handler: Optional[str] = Field(None, max_length=255)
+    notes: Optional[str] = Field(None, max_length=8000)
 
 
 class MovementResponse(BaseModel):

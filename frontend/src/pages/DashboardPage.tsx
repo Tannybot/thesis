@@ -96,8 +96,7 @@ export default function DashboardPage() {
       else setHealthError('Could not load health records.');
       if (activityRes.status === 'fulfilled') setActivities(activityRes.value.data);
       else setActivityError('Could not load recent activity.');
-    } catch (err) {
-      console.error('Failed to load dashboard', err);
+    } catch {
       setError('Could not load the dashboard. Please try again.');
     } finally {
       setLoading(false);

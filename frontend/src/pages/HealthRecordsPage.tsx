@@ -30,7 +30,7 @@ export default function HealthRecordsPage() {
       setAnimals(allAnimals);
       setRecords(recordsRes.data.records);
       setTotal(recordsRes.data.total);
-    } catch (err) { console.error(err); setError('Could not load health records.'); }
+    } catch { setError('Could not load health records.'); }
     finally { setLoading(false); }
   }, [page]);
 
@@ -98,7 +98,7 @@ function AddHealthRecordModal({ animals, onClose, onCreated }: { animals: Animal
     try {
       await api.post('/health-records/', { ...form, animal_id: parseInt(form.animal_id) });
       onCreated();
-    } catch (err) { console.error(err); setError('Could not save health record.'); }
+    } catch { setError('Could not save health record.'); }
     finally { setSubmitting(false); }
   }
 

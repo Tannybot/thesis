@@ -6,7 +6,14 @@ from app.models.user import User
 from app.models.role import Role
 from app.schemas.user import UserResponse, UserUpdate, UserListResponse
 from app.middleware.auth import require_admin
-from app.utils.security import hash_password
+from sqlalchemy import update
+
+
+def invalidate_credentials(db: Session, user: User) -> None:
+    db.execute(update(User).where(User.id == user.id).values(
+        token_version=User.token_version + 1, reset_token_hash=None,
+        reset_token_expires_at=None,
+    ))
 
 router = APIRouter(prefix="/api/users", tags=["User Management"])
 
@@ -72,6 +79,9 @@ def update_user(
         if existing:
             raise HTTPException(status_code=409, detail="Email already registered")
 
+    if any(key in update_data for key in ("role", "email", "is_active")):
+        invalidate_credentials(db, user)
+
     if "role" in update_data:
         role = db.query(Role).filter(Role.name == update_data.pop("role")).first()
         if role is None:
@@ -105,6 +115,7 @@ def deactivate_user(
     if user.id == current_user.id:
         raise HTTPException(status_code=400, detail="Cannot deactivate yourself")
 
+    invalidate_credentials(db, user)
     user.is_active = False
     db.commit()
     return {"message": "User deactivated successfully"}

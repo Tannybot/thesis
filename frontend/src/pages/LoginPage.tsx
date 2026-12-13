@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AxiosError } from 'axios';
 import { Eye, EyeOff, LogIn, Target } from 'lucide-react';
@@ -63,7 +63,7 @@ function PasswordRecovery({ token }: { token: string | null }) {
       <div className="login-form-intro">
         <h2 className="auth-form-title">{token ? 'Choose a new password' : 'Reset your password'}</h2>
         <p className="text-sm mt-2" style={{ color: 'var(--muted)' }}>
-          {token ? 'Enter a new password for your account.' : 'Enter your account email and we will send you a reset link.'}
+          {token ? 'Enter a new password of at least 12 characters.' : 'Enter your account email and we will send you a reset link.'}
         </p>
       </div>
       {error && <p role="alert" className="mb-5 text-sm" style={{ color: 'var(--rose)' }}>{error}</p>}
@@ -75,11 +75,11 @@ function PasswordRecovery({ token }: { token: string | null }) {
             <>
               <div>
                 <label className="input-label" htmlFor="reset-password">New password</label>
-                <input id="reset-password" type="password" className="input-field" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} autoComplete="new-password" required />
+                <input id="reset-password" type="password" className="input-field" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} maxLength={256} autoComplete="new-password" required />
               </div>
               <div>
                 <label className="input-label" htmlFor="reset-confirm-password">Confirm new password</label>
-                <input id="reset-confirm-password" type="password" className="input-field" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={8} autoComplete="new-password" required />
+                <input id="reset-confirm-password" type="password" className="input-field" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={12} maxLength={256} autoComplete="new-password" required />
               </div>
             </>
           ) : (
@@ -110,7 +110,11 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const resetToken = new URLSearchParams(location.search).get('reset');
+  const resetToken = new URLSearchParams(location.hash.slice(1)).get('reset')
+    ?? new URLSearchParams(location.search).get('reset');
+  useEffect(() => {
+    if (resetToken) window.history.replaceState(window.history.state, '', '/login');
+  }, [resetToken]);
   const isRecovering = Boolean(resetToken) || new URLSearchParams(location.search).has('forgot');
 
   async function handleSubmit(e: React.FormEvent) {
@@ -121,7 +125,7 @@ export default function LoginPage() {
     try {
       await login(email, password, remember);
       const from = location.state?.from || '/';
-      navigate(from);
+      navigate(typeof from === 'string' && /^\/(?:animals(?:\/\d+)?|health-records|treatments|vaccinations|supply-chain|users)?$/.test(from) ? from : '/');
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {

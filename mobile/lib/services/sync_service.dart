@@ -1,7 +1,8 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:convert';
 import 'api_service.dart';
+import '../config/api_config.dart';
 
 /// Sync service — handles offline data and syncs when online.
 class SyncService {
@@ -12,9 +13,23 @@ class SyncService {
   final ApiService _api = ApiService();
   late Box _pendingBox;
 
-  Future<void> init() async {
-    _pendingBox = await Hive.openBox('pending_records');
+  Future<void> init(int userId) async {
+    // Older queues had no owner. Preserve them for manual reconciliation.
+    final name =
+        'pending_records_${base64Url.encode(utf8.encode(ApiConfig.baseUrl))}_$userId';
+    var key = await ApiService.vault.read(key: name);
+    if (key == null) {
+      if (await Hive.boxExists(name)) {
+        throw StateError('Offline queue key unavailable');
+      }
+      key = base64UrlEncode(Hive.generateSecureKey());
+      await ApiService.vault.write(key: name, value: key);
+    }
+    _pendingBox = await Hive.openBox(name,
+        encryptionCipher: HiveAesCipher(base64Url.decode(key)));
   }
+
+  Future<void> close() => _pendingBox.close();
 
   /// Save a record locally for later sync
   Future<void> saveForSync(String type, Map<String, dynamic> data) async {
@@ -31,9 +46,7 @@ class SyncService {
 
   /// Get count of pending (un-synced) records
   int get pendingCount {
-    return _pendingBox.values
-        .where((v) => v['synced'] == false)
-        .length;
+    return _pendingBox.values.where((v) => v['synced'] == false).length;
   }
 
   /// Attempt to sync all pending records
@@ -44,9 +57,11 @@ class SyncService {
       return 0;
     }
 
+    final box = _pendingBox;
     int syncedCount = 0;
 
-    for (final key in _pendingBox.keys.toList()) {
+    for (final key in box.keys.toList()) {
+      if (!box.isOpen || box != _pendingBox) break;
       final record = _pendingBox.get(key);
       if (record == null || record['synced'] == true) continue;
 
@@ -64,11 +79,10 @@ class SyncService {
 
         // Mark as synced
         record['synced'] = true;
-        await _pendingBox.put(key, record);
+        await box.put(key, record);
         syncedCount++;
-      } catch (e) {
-        // Skip failed records, will retry next time
-        debugPrint('Sync failed for pending record $key: $e');
+      } catch (_) {
+        // Leave unsent records in the encrypted queue for retry.
       }
     }
 

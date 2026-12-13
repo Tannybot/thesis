@@ -1,4 +1,4 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'sync_service.dart';
 import '../models/user.dart';
 import 'api_service.dart';
 
@@ -12,14 +12,14 @@ class AuthService {
   UserModel? currentUser;
 
   Future<bool> isLoggedIn() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('access_token') != null;
+    return await ApiService.vault.containsKey(key: 'access_token');
   }
 
   Future<UserModel> login(String email, String password) async {
     await _api.login(email, password);
     final userData = await _api.getMe();
     currentUser = UserModel.fromJson(userData);
+    await SyncService().init(currentUser!.id);
     return currentUser!;
   }
 
@@ -27,6 +27,7 @@ class AuthService {
     try {
       final userData = await _api.getMe();
       currentUser = UserModel.fromJson(userData);
+      await SyncService().init(currentUser!.id);
       return currentUser;
     } catch (e) {
       return null;
@@ -34,9 +35,8 @@ class AuthService {
   }
 
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('access_token');
-    await prefs.remove('refresh_token');
     currentUser = null;
+    await SyncService().close();
+    await _api.logout();
   }
 }

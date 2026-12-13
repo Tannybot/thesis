@@ -16,7 +16,7 @@ export default class AppErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('Page rendering failed', error, info);
+    if (import.meta.env.DEV) console.error('Page rendering failed', error.name, info.componentStack);
     if (!isChunkLoadError(error)) return;
 
     try {

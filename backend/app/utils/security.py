@@ -1,50 +1,51 @@
-"""
-Security utilities — password hashing and JWT token management.
-Uses bcrypt for passwords and python-jose for JWT.
-"""
-from datetime import datetime, timedelta, timezone
-from passlib.context import CryptContext
-from jose import jwt, JWTError, ExpiredSignatureError
+"""Password migration and purpose-bound signed tokens."""
+from datetime import datetime, timezone
+import secrets
+
+import bcrypt
+import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
 from app.config import settings
 
-# Bcrypt password context
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+hasher = PasswordHasher(time_cost=3, memory_cost=32768, parallelism=1)
+SESSION_COOKIE = "__Host-herdscan" if settings.production else "herdscan_session"
 
 
 def hash_password(password: str) -> str:
-    """Hash a plaintext password using bcrypt."""
-    return pwd_context.hash(password)
+    return hasher.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a plaintext password against a bcrypt hash."""
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        if hashed_password.startswith(("$2a$", "$2b$", "$2y$")):
+            # Match the historical bcrypt input limit only for legacy records.
+            return bcrypt.checkpw(plain_password.encode()[:72], hashed_password.encode())
+        return hasher.verify(hashed_password, plain_password)
+    except (InvalidHashError, VerificationError, ValueError):
+        return False
 
 
-def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    """Create a JWT access token."""
-    to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + (
-        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    )
-    to_encode.update({"exp": expire, "type": "access"})
-    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
-
-
-def create_refresh_token(data: dict) -> str:
-    """Create a JWT refresh token with longer expiry."""
-    to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    to_encode.update({"exp": expire, "type": "refresh"})
-    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+def issue_token(data: dict, kind: str, expires: datetime) -> str:
+    now = datetime.now(timezone.utc)
+    claims = dict(data, exp=expires, iat=now, nbf=now, type=kind,
+                  iss=settings.JWT_ISSUER, aud=settings.JWT_AUDIENCE,
+                  jti=secrets.token_urlsafe(24))
+    return jwt.encode(claims, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
 def decode_token(token: str, expected_type: str = "access") -> dict | None:
-    """Decode and validate a JWT token. Returns payload or None if invalid."""
-    try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        if payload.get("type") != expected_type:
-            return None
-        return payload
-    except (ExpiredSignatureError, JWTError):
+    if not token or len(token) > 4096:
         return None
+    try:
+        claims = jwt.decode(
+            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM],
+            audience=settings.JWT_AUDIENCE, issuer=settings.JWT_ISSUER,
+            options={"require": ["sub", "sid", "jti", "type", "token_version",
+                                 "exp", "nbf", "iat", "aud", "iss"]},
+        )
+        if claims["type"] == expected_type and claims["sub"].isdigit():
+            return claims
+    except (jwt.InvalidTokenError, ValueError, TypeError, AttributeError):
+        return None
+    return None

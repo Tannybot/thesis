@@ -101,8 +101,7 @@ export default function AnimalDetailPage() {
         })
         .catch(() => setQrBroken(true));
 
-    } catch (err) {
-      console.error('Failed to load animal', err);
+    } catch {
       setError('Could not load all animal details.');
     } finally {
       setLoading(false);

@@ -1,20 +1,7 @@
-const accessKey = 'access_token';
-const refreshKey = 'refresh_token';
-
-export function getAccessToken() {
-  return sessionStorage.getItem(accessKey) || localStorage.getItem(accessKey);
-}
-
-export function clearAuthTokens() {
+// One-time cleanup for browser versions that persisted bearer tokens.
+export function clearLegacyTokens() {
   for (const storage of [sessionStorage, localStorage]) {
-    storage.removeItem(accessKey);
-    storage.removeItem(refreshKey);
+    storage.removeItem('access_token');
+    storage.removeItem('refresh_token');
   }
-}
-
-export function saveAuthTokens(accessToken: string, refreshToken: string, remember: boolean) {
-  clearAuthTokens();
-  const storage = remember ? localStorage : sessionStorage;
-  storage.setItem(accessKey, accessToken);
-  storage.setItem(refreshKey, refreshToken);
 }

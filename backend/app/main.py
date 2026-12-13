@@ -8,7 +8,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.exceptions import RequestValidationError
 import os
 from sqlalchemy import inspect, text
 
@@ -20,7 +20,7 @@ from app.models import *  # noqa: F401, F403 — import all models for table cre
 # Import all routers
 from app.routers import auth, users, animals, health_records, treatments, vaccinations, movements, qr_codes, dashboard
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger(__name__)
 
 
@@ -30,8 +30,7 @@ def ensure_security_columns() -> None:
     try:
         columns = {column["name"] for column in inspector.get_columns("users")}
     except Exception:
-        logger.exception("Unable to inspect users table for security columns")
-        return
+        raise RuntimeError("Unable to verify user security schema") from None
 
     statements = []
     dialect = engine.dialect.name
@@ -95,7 +94,7 @@ async def lifespan(app: FastAPI):
 
         admin = db.query(User).filter(User.email == settings.DEFAULT_ADMIN_EMAIL).first()
         any_admin = db.query(User).filter(User.role_id == admin_role.id).first()
-        safe_admin_password = bool(settings.DEFAULT_ADMIN_PASSWORD and settings.DEFAULT_ADMIN_PASSWORD != "admin123")
+        safe_admin_password = bool(settings.DEFAULT_ADMIN_PASSWORD and len(settings.DEFAULT_ADMIN_PASSWORD) >= 12)
         if not admin and any_admin:
             logger.info("An administrator already exists; skipping initial admin seed")
         elif not admin and not safe_admin_password:
@@ -109,7 +108,10 @@ async def lifespan(app: FastAPI):
                 is_active=True,
             )
             db.add(admin)
-        elif settings.RESET_DEFAULT_ADMIN_PASSWORD and safe_admin_password:
+        elif (settings.RESET_DEFAULT_ADMIN_PASSWORD and safe_admin_password
+              and admin.role_id == admin_role.id):
+            admin.token_version += 1
+            admin.reset_token_hash = admin.reset_token_expires_at = None
             admin.hashed_password = hash_password(settings.DEFAULT_ADMIN_PASSWORD)
 
         db.commit()
@@ -126,8 +128,7 @@ app = FastAPI(
     description="QR Code-Based Livestock Monitoring and Traceability System API",
     version=settings.APP_VERSION,
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc",
+    openapi_url=None if settings.production else "/openapi.json",
 )
 
 # Security and CORS middleware
@@ -136,26 +137,17 @@ app.add_middleware(SecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
-    allow_origin_regex=settings.CORS_ORIGIN_REGEX,
+
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-HerdScan-Request"],
 )
 
 
-@app.exception_handler(Exception)
-async def unhandled_exception_handler(request: Request, exc: Exception):
-    """Log unexpected backend errors without exposing internals to clients."""
-    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "Internal server error"},
-    )
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request: Request, exc: RequestValidationError):
+    return JSONResponse(status_code=422, content={"detail": "Check the submitted fields and try again."})
 
-# Mount static files for QR code images
-qr_codes_dir = os.path.join(os.path.dirname(__file__), "..", "qr_codes")
-os.makedirs(qr_codes_dir, exist_ok=True)
-app.mount("/static/qr", StaticFiles(directory=qr_codes_dir), name="qr_codes")
 
 # Register API routers
 app.include_router(auth.router)
@@ -177,7 +169,7 @@ def root():
         "name": settings.APP_NAME,
         "version": settings.APP_VERSION,
         "status": "running",
-        "docs": "/docs",
+        **({} if settings.production else {"docs": "/docs"}),
     }
 
 

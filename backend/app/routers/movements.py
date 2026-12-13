@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/movements", tags=["Supply Chain / Movements"])
 
 
 @router.get("/", response_model=RecordPage[MovementResponse])
-def list_movements(page: int = Query(1, ge=1), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def list_movements(page: int = Query(1, ge=1, le=1000000), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     query = db.query(Movement).join(Animal).options(joinedload(Movement.animal), joinedload(Movement.recorder))
     if current_user.role.name != "admin":
         query = query.filter(Animal.owner_id == current_user.id)

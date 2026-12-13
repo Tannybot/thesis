@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/health-records", tags=["Health Records"])
 
 
 @router.get("/", response_model=RecordPage[HealthRecordResponse])
-def list_health_records(page: int = Query(1, ge=1), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def list_health_records(page: int = Query(1, ge=1, le=1000000), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     query = db.query(HealthRecord).join(Animal).options(joinedload(HealthRecord.animal), joinedload(HealthRecord.recorder))
     if current_user.role.name != "admin":
         query = query.filter(Animal.owner_id == current_user.id)

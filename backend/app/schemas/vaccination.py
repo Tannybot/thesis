@@ -4,19 +4,19 @@ from datetime import date, datetime
 from typing import Optional
 
 
-class VaccinationCreate(BaseModel):
-    animal_id: int
-    vaccine_name: str = Field(..., min_length=1)
-    batch_number: Optional[str] = None
+class VaccinationCreate(BaseModel, extra="forbid", str_strip_whitespace=True):
+    animal_id: int = Field(gt=0, le=2147483647)
+    vaccine_name: str = Field(..., min_length=1, max_length=255)
+    batch_number: Optional[str] = Field(None, max_length=100)
     vaccination_date: date
     next_due_date: Optional[date] = None
-    administered_by: Optional[str] = None
-    notes: Optional[str] = None
+    administered_by: Optional[str] = Field(None, max_length=255)
+    notes: Optional[str] = Field(None, max_length=8000)
 
 
-class VaccinationUpdate(BaseModel):
+class VaccinationUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
     next_due_date: Optional[date] = None
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=8000)
 
 
 class VaccinationResponse(BaseModel):

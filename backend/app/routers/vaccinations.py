@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/vaccinations", tags=["Vaccinations"])
 
 
 @router.get("/", response_model=RecordPage[VaccinationResponse])
-def list_vaccinations(page: int = Query(1, ge=1), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def list_vaccinations(page: int = Query(1, ge=1, le=1000000), per_page: int = Query(50, ge=1, le=100), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     query = db.query(Vaccination).join(Animal).options(joinedload(Vaccination.animal), joinedload(Vaccination.recorder))
     if current_user.role.name != "admin":
         query = query.filter(Animal.owner_id == current_user.id)

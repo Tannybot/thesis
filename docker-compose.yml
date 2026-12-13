@@ -1,4 +1,4 @@
-version: '3.8'
+# Local development only. Supply secrets through the Compose environment.
 
 services:
   # PostgreSQL Database
@@ -8,11 +8,13 @@ services:
     environment:
       - POSTGRES_DB=livetrack
       - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=password
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - livetrack-network
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   # FastAPI Backend
@@ -20,17 +22,21 @@ services:
     build: ./backend
     container_name: livestock-api
     environment:
-      - DATABASE_URL=postgresql://user:password@db:5432/livetrack
-      - SECRET_KEY=${SECRET_KEY:-your-secure-secret-key-here}
+      - DATABASE_URL=${DATABASE_URL:?Set the local database URL using the db service hostname}
+      - SECRET_KEY=${SECRET_KEY:?Set a random signing key of at least 32 bytes}
+      - APP_ENV=development
       - DEBUG=false
-      - FRONTEND_URL=https://livetrack.com
-      - QR_CODE_BASE_URL=https://livetrack.com/trace
+      - DEFAULT_ADMIN_PASSWORD=${DEFAULT_ADMIN_PASSWORD:-}
+      - FRONTEND_URL=http://localhost:8080
+      - QR_CODE_BASE_URL=http://localhost:8080/trace
     volumes:
       - qr_codes:/app/qr_codes
     depends_on:
       - db
     networks:
       - livetrack-network
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
   # React Frontend with Nginx
@@ -40,12 +46,13 @@ services:
     environment:
       - BACKEND_URL=http://backend:8000
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:8080:8080"
     depends_on:
       - backend
     networks:
       - livetrack-network
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
 
 volumes:

@@ -3,7 +3,7 @@ import re
 from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 from app.database import get_db
 from app.models.animal import Animal
 from app.models.qr_code import QRCode
@@ -41,7 +41,7 @@ def _public_trace_response(animal: Animal) -> dict:
             "weight": animal.weight,
             "growth_stage": animal.growth_stage,
             "status": animal.status,
-            "owner_name": animal.owner.full_name if animal.owner else "",
+            "owner_name": "",
             "date_of_birth": _serialize_date(animal.date_of_birth),
             "created_at": _serialize_date(animal.created_at),
         },
@@ -62,7 +62,7 @@ def _public_trace_response(animal: Animal) -> dict:
                 "to_location": movement.to_location,
                 "departure_date": _serialize_date(movement.departure_date),
                 "arrival_date": _serialize_date(movement.arrival_date),
-                "handler": movement.handler,
+                "handler": None,
                 "transport_method": movement.transport_method,
                 "purpose": movement.purpose,
             }
@@ -84,6 +84,8 @@ def get_qr_code(
     _ensure_animal_access(animal, current_user)
 
     qr = db.query(QRCode).filter(QRCode.animal_id == animal_id).first()
+    if qr and not qr.is_active:
+        _not_found()
     if not qr:
         qr_data, qr_path = generate_qr_code(animal.animal_uid)
         animal.qr_code_path = qr_path
@@ -155,10 +157,9 @@ def public_trace_animal(qr_token: str, db: Session = Depends(get_db)):
     animal = (
         db.query(Animal)
         .options(
-            joinedload(Animal.owner),
             joinedload(Animal.qr_code),
-            joinedload(Animal.health_records),
-            joinedload(Animal.movements),
+            selectinload(Animal.health_records),
+            selectinload(Animal.movements),
         )
         .filter(Animal.animal_uid == token)
         .first()

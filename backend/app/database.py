@@ -15,11 +15,15 @@ connect_args = {}
 if database_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
 
+if settings.production:
+    connect_args = {"sslmode": settings.DB_SSLMODE}
+
 engine = create_engine(
     database_url,
     connect_args=connect_args,
     pool_pre_ping=True,
-    echo=settings.DEBUG,
+    echo=False,
+    hide_parameters=True,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

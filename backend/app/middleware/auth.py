@@ -2,15 +2,16 @@
 Auth middleware — FastAPI dependencies for JWT validation and RBAC.
 Provides get_current_user, require_admin, and require_user_or_admin.
 """
-from fastapi import Depends, HTTPException, status
+from fastapi import Request, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session, joinedload
+from datetime import datetime, timezone
 from app.database import get_db
-from app.utils.security import decode_token
-from app.models.user import User
+from app.utils.security import decode_token, SESSION_COOKIE
+from app.models.user import LoginSession, User
 from app.models.animal import Animal
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
 
 def require_animal_access(db: Session, animal_id: int, current_user: User) -> Animal:
@@ -24,8 +25,9 @@ def require_animal_access(db: Session, animal_id: int, current_user: User) -> An
 
 
 async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: Session = Depends(get_db)
+    token: str | None = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+    request: Request = None,
 ) -> User:
     """Validate JWT token and return the current user."""
     credentials_exception = HTTPException(
@@ -34,6 +36,8 @@ async def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
+    if request is not None and not request.headers.get("authorization"):
+        token = request.cookies.get(SESSION_COOKIE)
     payload = decode_token(token)
     if payload is None:
         raise credentials_exception
@@ -51,14 +55,19 @@ async def get_current_user(
     user = (
         db.query(User)
         .options(joinedload(User.role))
-        .filter(User.id == user_id)
+        .join(LoginSession, LoginSession.user_id == User.id)
+        .filter(User.id == user_id, LoginSession.id == payload["sid"],
+                LoginSession.revoked.is_(False), LoginSession.expires_at > datetime.now(timezone.utc))
         .first()
     )
-    if user is None or not user.is_active:
+    if not user or not user.is_active or not user.role or user.role.name not in {"user", "admin"}:
         raise credentials_exception
     if payload.get("token_version", 0) != (user.token_version or 0):
         raise credentials_exception
 
+    if request is not None:
+        request.state.actor_id = user.id
+        request.state.session_id = payload["sid"]
     return user
 
 

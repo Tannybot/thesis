@@ -15,15 +15,21 @@ class AnimalBase(BaseModel):
     notes: Optional[str] = None
 
 
-class AnimalCreate(AnimalBase):
-    owner_id: Optional[int] = None  # If not provided, uses current user
+class AnimalCreate(AnimalBase, extra="forbid", str_strip_whitespace=True):
+    owner_id: Optional[int] = Field(None, gt=0, le=2147483647)
+    name: Optional[str] = Field(None, max_length=100)
+    breed: Optional[str] = Field(None, max_length=100)
+    species: str = Field(pattern="^[a-zA-Z0-9]{1,50}$")
+    growth_stage: Optional[str] = Field(None, max_length=50)
+    weight: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
+    notes: Optional[str] = Field(None, max_length=8000)
 
 
-class AnimalBatchCreate(BaseModel):
+class AnimalBatchCreate(BaseModel, extra="forbid", str_strip_whitespace=True):
     animals: list[AnimalCreate] = Field(..., min_length=1, max_length=100)
 
 
-class AnimalUpdate(BaseModel):
+class AnimalUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
     name: str = Field(..., min_length=2, max_length=100)
 
     @field_validator("name", mode="before")

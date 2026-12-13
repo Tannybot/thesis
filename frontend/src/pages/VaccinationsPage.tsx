@@ -29,7 +29,7 @@ export default function VaccinationsPage() {
       setAnimals(allAnimals);
       setVaccinations(vaccinationsRes.data.records);
       setTotal(vaccinationsRes.data.total);
-    } catch (err) { console.error(err); setError('Could not load vaccinations.'); }
+    } catch { setError('Could not load vaccinations.'); }
     finally { setLoading(false); }
   }, [page]);
 
@@ -98,7 +98,7 @@ function AddVaccinationModal({ animals, onClose, onCreated }: { animals: Animal[
         next_due_date: form.next_due_date || null,
       });
       onCreated();
-    } catch (err) { console.error(err); setError('Could not save vaccination.'); }
+    } catch { setError('Could not save vaccination.'); }
     finally { setSubmitting(false); }
   }
 

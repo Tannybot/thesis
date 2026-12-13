@@ -3,20 +3,15 @@ import { useState, useEffect, type ReactNode } from 'react';
 import api from '@/lib/api';
 import type { User } from '@/types';
 import { AuthContext } from './authContext';
-import { clearAuthTokens, getAccessToken, saveAuthTokens } from '@/lib/authTokens';
+import { clearLegacyTokens } from '@/lib/authTokens';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load user on mount if token exists
   useEffect(() => {
-    const token = getAccessToken();
-    if (token) {
-      void fetchUser().catch(() => undefined);
-    } else {
-      setIsLoading(false);
-    }
+    clearLegacyTokens();
+    void fetchUser().catch(() => undefined);
   }, []);
 
   async function fetchUser() {
@@ -24,7 +19,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await api.get('/auth/me');
       setUser(res.data);
     } catch {
-      clearAuthTokens();
       setUser(null);
       throw new Error('Unable to load your account. Please sign in again.');
     } finally {
@@ -33,8 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function login(email: string, password: string, remember: boolean) {
-    const res = await api.post('/auth/login', { email, password });
-    saveAuthTokens(res.data.access_token, res.data.refresh_token, remember);
+    await api.post('/auth/session', { email, password, remember });
     await fetchUser();
   }
 
@@ -47,9 +40,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function logout() {
-    clearAuthTokens();
-    setUser(null);
+  async function logout() {
+    try {
+      await api.post('/auth/logout');
+      setUser(null);
+    } catch {
+      window.alert('Could not confirm sign-out. Check your connection and try again.');
+    }
   }
 
   return (

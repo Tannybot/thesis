@@ -84,7 +84,6 @@ export default function AnimalsPage() {
       setAnimals(res.data.animals);
       setTotal(res.data.total);
     } catch (err) {
-      console.error('Failed to load animals', err);
       setError(requestError(err, 'Failed to load animals.'));
     } finally {
       setLoading(false);

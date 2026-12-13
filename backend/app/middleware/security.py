@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import settings
+from app.utils.security import SESSION_COOKIE
 
 logger = logging.getLogger(__name__)
 
@@ -29,10 +30,17 @@ class InMemoryRateLimiter:
     """Small in-process limiter. Use Redis/platform protection for multi-instance production."""
 
     def __init__(self) -> None:
+        self._next_cleanup = 0.0
         self._events: dict[str, deque[float]] = defaultdict(deque)
 
     def check(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
         now = time.monotonic()
+        if now >= self._next_cleanup:
+            self._events = defaultdict(deque, {
+                k: v for k, v in self._events.items()
+                if v and v[-1] > now - (3600 if k.startswith("login:h:") else 60)
+            })
+            self._next_cleanup = now + 60
         bucket = self._events[key]
         cutoff = now - window_seconds
         while bucket and bucket[0] <= cutoff:
@@ -54,17 +62,12 @@ class RequestBodyTooLarge(Exception):
 
 
 def get_client_ip(request: Request) -> str:
-    forwarded_for = request.headers.get("x-forwarded-for", "")
-    if forwarded_for:
-        return forwarded_for.split(",", 1)[0].strip()
-    real_ip = request.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip.strip()
+    # Only the server's trusted proxy configuration may interpret forwarding headers.
     return request.client.host if request.client else "unknown"
 
 
 def _path_group(path: str) -> str:
-    if path.startswith("/api/auth/login"):
+    if path.startswith(("/api/auth/login", "/api/auth/session")):
         return "auth-login"
     if path.startswith("/api/auth/register"):
         return "auth-register"
@@ -92,7 +95,7 @@ def _rules_for_request(request: Request, ip: str) -> list[RateLimitRule]:
             name="same-endpoint",
             limit=settings.SAME_ENDPOINT_RATE_LIMIT_PER_MINUTE,
             window_seconds=60,
-            key=lambda _request, client_ip: f"same:{client_ip}:{method}:{path}",
+            key=lambda _request, client_ip: f"same:{client_ip}:{method}:{path.split('/')[2] if path.startswith('/api/') else group}",
         ),
     ]
 
@@ -131,52 +134,69 @@ def _rules_for_request(request: Request, ip: str) -> list[RateLimitRule]:
 
 class SecurityMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        if request.method.upper() == "OPTIONS":
-            return await call_next(request)
+        started = time.monotonic()
+        try:
+            response = await asyncio.wait_for(self.process(request, call_next),
+                                              timeout=settings.REQUEST_TIMEOUT_SECONDS)
+        except RequestBodyTooLarge:
+            response = JSONResponse({"detail": "Request body too large"}, 413)
+        except asyncio.TimeoutError:
+            response = JSONResponse({"detail": "Request timed out"}, 504)
+        except Exception as exc:
+            logger.error("request.error class=%s", type(exc).__name__)
+            response = JSONResponse({"detail": "Internal server error"}, 500)
 
+        response.headers.update({
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+            "Cross-Origin-Opener-Policy": "same-origin",
+            "Cross-Origin-Resource-Policy": "same-origin",
+        })
+        if settings.production:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        if settings.production or request.url.path.startswith("/api/"):
+            response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+
+        if request.method != "GET" or response.status_code >= 400:
+            logger.info("request method=%s route=%s actor=%s status=%s ms=%d",
+                        request.method, getattr(request.scope.get("route"), "path", "unmatched"),
+                        getattr(request.state, "actor_id", "-"), response.status_code,
+                        (time.monotonic() - started) * 1000)
+        return response
+
+    async def process(self, request: Request, call_next):
         path = request.url.path
         ip = get_client_ip(request)
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            origin = request.headers.get("origin")
+            cookie_request = SESSION_COOKIE in request.cookies or path.rstrip("/") == "/api/auth/session"
+            if ((origin and origin not in settings.allowed_origins) or
+                    (cookie_request and (origin not in settings.allowed_origins or
+                     request.headers.get("x-herdscan-request") != "1"))):
+                return JSONResponse({"detail": "Untrusted request"}, 403)
 
-        content_length = request.headers.get("content-length")
-        if content_length:
-            try:
-                if int(content_length) > settings.MAX_REQUEST_BODY_BYTES:
-                    logger.warning("Request body rejected: ip=%s path=%s bytes=%s", ip, path, content_length)
-                    return JSONResponse(status_code=413, content={"detail": "Request body too large"})
-            except ValueError:
-                logger.warning("Suspicious content-length header: ip=%s path=%s", ip, path)
-                return JSONResponse(status_code=400, content={"detail": "Invalid request"})
-
-        original_receive = request._receive
-        received_bytes = 0
-
-        async def limited_receive():
-            nonlocal received_bytes
-            message = await original_receive()
-            if message.get("type") == "http.request":
-                received_bytes += len(message.get("body", b""))
-                if received_bytes > settings.MAX_REQUEST_BODY_BYTES:
-                    raise RequestBodyTooLarge()
-            return message
-
-        request._receive = limited_receive
-
-        if settings.RATE_LIMIT_ENABLED and path.startswith("/api"):
+        if settings.RATE_LIMIT_ENABLED and path.startswith("/api/"):
             for rule in _rules_for_request(request, ip):
                 allowed, retry_after = limiter.check(rule.key(request, ip), rule.limit, rule.window_seconds)
                 if not allowed:
-                    logger.warning("Rate limit exceeded: rule=%s ip=%s path=%s", rule.name, ip, path)
-                    return JSONResponse(
-                        status_code=429,
-                        content={"detail": "Too many requests. Please try again later."},
-                        headers={"Retry-After": str(retry_after)},
-                    )
+                    logger.warning("rate_limit rule=%s", rule.name)
+                    return JSONResponse({"detail": "Too many requests. Please try again later."},
+                                        429, headers={"Retry-After": str(retry_after)})
 
-        try:
-            return await asyncio.wait_for(call_next(request), timeout=settings.REQUEST_TIMEOUT_SECONDS)
-        except RequestBodyTooLarge:
-            logger.warning("Streamed request body rejected: ip=%s path=%s", ip, path)
-            return JSONResponse(status_code=413, content={"detail": "Request body too large"})
-        except asyncio.TimeoutError:
-            logger.warning("Request timeout: ip=%s path=%s", ip, path)
-            return JSONResponse(status_code=504, content={"detail": "Request timed out"})
+        length = request.headers.get("content-length", "0")
+        if not length.isascii() or not length.isdigit() or len(length) > 18:
+            return JSONResponse({"detail": "Invalid request"}, 400)
+        if int(length) > settings.MAX_REQUEST_BODY_BYTES:
+            raise RequestBodyTooLarge()
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+            # Bound chunked bodies before parsing. BaseHTTPMiddleware replays the cached bytes.
+            body = bytearray()
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > settings.MAX_REQUEST_BODY_BYTES:
+                    raise RequestBodyTooLarge()
+                body.extend(chunk)
+            request._body = bytes(body)
+        return await call_next(request)

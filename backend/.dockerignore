@@ -4,6 +4,12 @@ __pycache__/
 .venv/
 venv/
 .env
+.env.*
+.audit-tools/
+*.db*
+*.sqlite*
+*.key
+*.pem
 livestock.db
 qr_codes/
 profile_images/

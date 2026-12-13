@@ -14,7 +14,7 @@ class UserCreate(UserBase):
     role: str = "user"
 
 
-class UserUpdate(BaseModel):
+class UserUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
     full_name: Optional[str] = Field(None, min_length=2, max_length=255)
     email: Optional[EmailStr] = None
     is_active: Optional[bool] = None

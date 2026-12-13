@@ -29,7 +29,7 @@ export default function TreatmentsPage() {
       setAnimals(allAnimals);
       setTreatments(treatmentsRes.data.records);
       setTotal(treatmentsRes.data.total);
-    } catch (err) { console.error(err); setError('Could not load treatments.'); }
+    } catch { setError('Could not load treatments.'); }
     finally { setLoading(false); }
   }, [page]);
 
@@ -99,7 +99,7 @@ function AddTreatmentModal({ animals, onClose, onCreated }: { animals: Animal[];
         next_treatment_date: form.next_treatment_date || null,
       });
       onCreated();
-    } catch (err) { console.error(err); setError('Could not save treatment.'); }
+    } catch { setError('Could not save treatment.'); }
     finally { setSubmitting(false); }
   }
 

@@ -32,8 +32,8 @@ export default function Register() {
       setError('Full name must be at least 2 characters.');
       return;
     }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+    if (password.length < 12) {
+      setError('Password must be at least 12 characters.');
       return;
     }
     if (password !== confirmPassword) {
@@ -98,7 +98,7 @@ export default function Register() {
             <div>
               <label className="input-label" htmlFor="register-password-input">Password</label>
               <div className="relative">
-                <input id="register-password-input" type={showPassword ? 'text' : 'password'} className="input-field pr-12" placeholder="Minimum 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
+                <input id="register-password-input" type={showPassword ? 'text' : 'password'} className="input-field pr-12" placeholder="Minimum 12 characters" value={password} onChange={(e) => setPassword(e.target.value)} minLength={12} maxLength={256} required />
                 <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-4 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted)' }} aria-label={showPassword ? 'Hide password' : 'Show password'}>
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -107,7 +107,7 @@ export default function Register() {
             <div>
               <label className="input-label" htmlFor="confirm-password-input">Confirm Password</label>
               <div className="relative">
-                <input id="confirm-password-input" type={showConfirmPassword ? 'text' : 'password'} className="input-field pr-12" placeholder="Re-enter password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength={8} required />
+                <input id="confirm-password-input" type={showConfirmPassword ? 'text' : 'password'} className="input-field pr-12" placeholder="Re-enter password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength={12} maxLength={256} required />
                 <button type="button" onClick={() => setShowConfirmPassword((value) => !value)} className="absolute right-4 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted)' }} aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}>
                   {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>

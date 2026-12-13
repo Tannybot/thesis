@@ -4,23 +4,23 @@ from datetime import date, datetime
 from typing import Optional, Literal
 
 
-class TreatmentCreate(BaseModel):
-    animal_id: int
-    health_record_id: Optional[int] = None
+class TreatmentCreate(BaseModel, extra="forbid", str_strip_whitespace=True):
+    animal_id: int = Field(gt=0, le=2147483647)
+    health_record_id: Optional[int] = Field(None, gt=0, le=2147483647)
     treatment_type: Literal["medication", "surgery", "therapy", "other"]
-    medication: Optional[str] = None
-    dosage: Optional[str] = None
+    medication: Optional[str] = Field(None, max_length=255)
+    dosage: Optional[str] = Field(None, max_length=100)
     treatment_date: date
     next_treatment_date: Optional[date] = None
-    administered_by: Optional[str] = None
-    notes: Optional[str] = None
+    administered_by: Optional[str] = Field(None, max_length=255)
+    notes: Optional[str] = Field(None, max_length=8000)
 
 
-class TreatmentUpdate(BaseModel):
-    medication: Optional[str] = None
-    dosage: Optional[str] = None
+class TreatmentUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
+    medication: Optional[str] = Field(None, max_length=255)
+    dosage: Optional[str] = Field(None, max_length=100)
     next_treatment_date: Optional[date] = None
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=8000)
 
 
 class TreatmentResponse(BaseModel):

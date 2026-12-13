@@ -79,18 +79,30 @@ export default function ProfileMenu() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const value = String(reader.result);
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setPhotoError('Choose a PNG, JPEG or WebP image.');
+      return;
+    }
+
+    async function storePhoto(file: File, key: string) {
       try {
-        localStorage.setItem(photoKey, value);
+        const decoded = await createImageBitmap(file);
+        const scale = Math.min(1, 512 / Math.max(decoded.width, decoded.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(decoded.width * scale));
+        canvas.height = Math.max(1, Math.round(decoded.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Image conversion failed');
+        ctx.drawImage(decoded, 0, 0, canvas.width, canvas.height);
+        decoded.close();
+        const value = canvas.toDataURL('image/png');
+        localStorage.setItem(key, value);
         setPhoto(value);
       } catch {
         setPhotoError('Could not save photo on this device.');
       }
-    };
-    reader.onerror = () => setPhotoError('Could not read the selected image.');
-    reader.readAsDataURL(file);
+    }
+    void storePhoto(file, photoKey);
     event.target.value = '';
   }
 
@@ -134,7 +146,7 @@ export default function ProfileMenu() {
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/webp"
             className="hidden"
             onChange={handlePhotoChange}
           />

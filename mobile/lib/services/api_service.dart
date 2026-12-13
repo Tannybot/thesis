@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/foundation.dart';
 import '../config/api_config.dart';
 
 /// API service for communicating with the FastAPI backend.
@@ -9,9 +10,19 @@ class ApiService {
 
   late Dio _dio;
 
+  static const vault = FlutterSecureStorage();
+
   ApiService._internal() {
+    final endpoint = Uri.parse(ApiConfig.baseUrl);
+    if (kReleaseMode &&
+        (endpoint.scheme != 'https' ||
+            endpoint.host.isEmpty ||
+            endpoint.userInfo.isNotEmpty)) {
+      throw StateError('Release builds require an HTTPS API_BASE_URL');
+    }
     _dio = Dio(BaseOptions(
       baseUrl: ApiConfig.baseUrl,
+      followRedirects: false,
       connectTimeout: ApiConfig.timeout,
       receiveTimeout: ApiConfig.timeout,
       headers: {'Content-Type': 'application/json'},
@@ -20,27 +31,39 @@ class ApiService {
     // Add auth interceptor
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
-        final prefs = await SharedPreferences.getInstance();
-        final token = prefs.getString('access_token');
-        if (token != null) {
-          options.headers['Authorization'] = 'Bearer $token';
+        try {
+          final token = await vault.read(key: 'access_token');
+          if (token != null && options.path != ApiConfig.login) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          handler.next(options);
+        } catch (_) {
+          handler.reject(DioException(requestOptions: options));
         }
-        handler.next(options);
       },
-      onError: (error, handler) {
-        if (error.response?.statusCode == 401) {
-          // Token expired — clear and redirect to login
-          _clearToken();
+      onError: (error, handler) async {
+        try {
+          if (error.response?.statusCode == 401 &&
+              error.requestOptions.headers.containsKey('Authorization') &&
+              error.requestOptions.headers['Authorization'] ==
+                  'Bearer ${await vault.read(key: 'access_token')}') {
+            await vault.delete(key: 'access_token');
+          }
+        } finally {
+          handler.next(error);
         }
-        handler.next(error);
       },
     ));
   }
 
-  Future<void> _clearToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('access_token');
-    await prefs.remove('refresh_token');
+  Future<void> logout() async {
+    try {
+      await _dio.post('/auth/logout');
+    } on DioException {
+      // Offline logout can only remove this device's credential.
+    } finally {
+      await vault.delete(key: 'access_token');
+    }
   }
 
   // === Auth ===
@@ -49,10 +72,8 @@ class ApiService {
       'email': email,
       'password': password,
     });
-    // Save tokens
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('access_token', response.data['access_token']);
-    await prefs.setString('refresh_token', response.data['refresh_token']);
+    await vault.write(
+        key: 'access_token', value: response.data['access_token']);
     return response.data;
   }
 
@@ -63,7 +84,7 @@ class ApiService {
 
   // === Animals ===
   Future<List<dynamic>> getAnimals({int page = 1, int perPage = 50}) async {
-    final response = await _dio.get(ApiConfig.animals, queryParameters: {
+    final response = await _dio.get("${ApiConfig.animals}/", queryParameters: {
       'page': page,
       'per_page': perPage,
     });
@@ -74,19 +95,22 @@ class ApiService {
     final animals = <dynamic>[];
     var page = 1;
     while (true) {
-      final response = await _dio.get(ApiConfig.animals, queryParameters: {
+      final response = await _dio.get("${ApiConfig.animals}/", queryParameters: {
         'page': page,
         'per_page': 100,
       });
       final batch = response.data['animals'] as List<dynamic>;
       animals.addAll(batch);
-      if (batch.isEmpty || animals.length >= (response.data['total'] as int)) return animals;
+      if (batch.isEmpty || animals.length >= (response.data['total'] as int)) {
+        return animals;
+      }
       page++;
     }
   }
 
   Future<Map<String, dynamic>> getAnimalByUid(String uid) async {
-    final response = await _dio.get('${ApiConfig.animals}/uid/$uid');
+    final response =
+        await _dio.get('${ApiConfig.animals}/uid/${Uri.encodeComponent(uid)}');
     return response.data;
   }
 
@@ -97,12 +121,13 @@ class ApiService {
 
   // === Health Records ===
   Future<List<dynamic>> getHealthRecords(int animalId) async {
-    final response = await _dio.get('${ApiConfig.healthRecords}/animal/$animalId');
+    final response =
+        await _dio.get('${ApiConfig.healthRecords}/animal/$animalId');
     return response.data;
   }
 
   Future<void> createHealthRecord(Map<String, dynamic> data) async {
-    await _dio.post(ApiConfig.healthRecords, data: data);
+    await _dio.post('${ApiConfig.healthRecords}/', data: data);
   }
 
   // === Treatments ===
@@ -113,7 +138,8 @@ class ApiService {
 
   // === Vaccinations ===
   Future<List<dynamic>> getVaccinations(int animalId) async {
-    final response = await _dio.get('${ApiConfig.vaccinations}/animal/$animalId');
+    final response =
+        await _dio.get('${ApiConfig.vaccinations}/animal/$animalId');
     return response.data;
   }
 
