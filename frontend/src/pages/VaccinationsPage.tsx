@@ -49,7 +49,7 @@ export default function VaccinationsPage() {
 
       {loading ? (
         <PageSkeleton />
-      ) : (
+      ) : error ? null : (
         <div className="glass-card table-wrapper min-w-0">
           <table className="data-table">
             <thead>

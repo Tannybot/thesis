@@ -57,7 +57,7 @@ export default function SupplyChainPage() {
 
       {loading ? (
         <PageSkeleton variant="cards" />
-      ) : movements.length === 0 ? (
+      ) : error ? null : movements.length === 0 ? (
         <div className="empty-state glass-card" style={{ padding: '60px 20px' }}>
           <Truck size={48} className="mb-4" style={{ color: 'var(--emerald)' }} />
           <p className="text-lg font-medium" style={{ color: 'var(--muted)' }}>No movements recorded</p>

@@ -220,7 +220,7 @@ export default function AnimalsPage() {
 
       {loading ? (
         <PageSkeleton variant="cards" />
-      ) : animals.length === 0 ? (
+      ) : error ? null : animals.length === 0 ? (
         <div className="empty-state glass-card">
           <QrCode size={46} style={{ color: 'var(--emerald)' }} />
           <p className="text-lg font-bold text-white">No animals found</p>

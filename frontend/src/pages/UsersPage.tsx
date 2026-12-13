@@ -18,9 +18,10 @@ export default function UsersPage() {
   async function loadUsers() {
     setError('');
     try {
-      const res = await api.get('/users/');
+      const res = await api.get<{ users: User[] }>('/users/');
+      if (!Array.isArray(res.data?.users)) throw new Error('Users API returned an unexpected response shape');
       setUsers(res.data.users);
-    } catch (err) { console.error(err); setError('Could not load users.'); }
+    } catch (err) { console.error(err); setUsers([]); setError('Could not load users.'); }
     finally { setLoading(false); }
   }
 
@@ -50,7 +51,7 @@ export default function UsersPage() {
 
       {loading ? (
         <PageSkeleton />
-      ) : (
+      ) : error ? null : (
         <div className="glass-card table-wrapper min-w-0">
           <table className="data-table">
             <thead>
