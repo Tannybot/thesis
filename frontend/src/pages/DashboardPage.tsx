@@ -47,7 +47,7 @@ const tooltipStyle = {
 };
 
 export default function DashboardPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [healthData, setHealthData] = useState<{ monthly_records: { month: string; count: number }[] } | null>(null);
   const [activities, setActivities] = useState<ActivityItem[]>([]);
@@ -132,6 +132,7 @@ export default function DashboardPage() {
       <PageHeader eyebrow={<span className="page-eyebrow">Livestock monitoring</span>} title="Livestock overview" />
 
       <div className="dashboard-mobile-summary">
+        <p className="dashboard-mobile-greeting">Good Day! <strong>{user?.full_name?.trim() || 'User'}</strong></p>
         <h1>{stats.total_animals}</h1>
         <p>Total animals <span aria-hidden="true">•</span> All time</p>
       </div>
