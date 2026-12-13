@@ -3,10 +3,10 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
-  AlertTriangle,
+  ArrowUpRight,
+  CalendarDays,
   HeartPulse,
   PawPrint,
-  ShieldCheck,
   Syringe,
   Sun,
   Users,
@@ -14,37 +14,57 @@ import {
   ClipboardList,
 } from 'lucide-react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
-  CartesianGrid,
   Cell,
-  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
-  YAxis,
+  type BarShapeProps,
 } from 'recharts';
 import api from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import type { ActivityItem, DashboardStats } from '@/types';
 import CollapsibleText from '@/components/ui/CollapsibleText';
 import { Card, SectionTitle } from '@/components/ui/Card';
-import MetricCard from '@/components/ui/MetricCard';
-import PageHeader from '@/components/ui/PageHeader';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 
-const COLORS = ['var(--emerald)', 'var(--cyan)', 'var(--indigo)', 'var(--amber)', 'var(--rose)', 'var(--violet)'];
-
+const COLORS = ['var(--ink-chart)', '#26cfbf', '#178bea', '#9ec9fe', '#f8ad59', '#9875dc'];
 const tooltipStyle = {
-  background: 'var(--panel)',
-  border: '1px solid var(--line)',
-  borderRadius: '9px',
-  color: 'var(--text)',
-  padding: '12px 14px',
-  boxShadow: 'var(--shadow)',
+  background: '#22232a', border: 'none', borderRadius: 12, color: '#fff',
+  fontSize: 12, padding: '10px 14px', boxShadow: '0 8px 20px #10182824',
 };
+const tooltipProps = { contentStyle: tooltipStyle, itemStyle: { color: '#fff' }, cursor: false };
+
+function ShareCard({ title, count, total, active = false }: {
+  title: string; count: number; total: number; active?: boolean;
+}) {
+  const percent = total ? Math.round(count / total * 100) : 0;
+  return (
+    <Card className={active ? 'share-card active-share' : 'share-card new-share'}>
+      <h2>{title}{active ? <PawPrint size={17} /> : <span><CalendarDays size={13} />30 days</span>}</h2>
+      <div className="share-reading">
+        <strong>{active ? percent + '%' : count}</strong>
+        <span>{active ? count + ' active' : percent + '% of herd'}</span>
+      </div>
+      <div className="share-track" aria-hidden="true"><div style={{ width: percent + '%' }} /></div>
+    </Card>
+  );
+}
+
+function HealthBar({ x, y, width, height, fill }: BarShapeProps) {
+  const radius = Math.min(12, width / 2, height / 2);
+  return (
+    <g>
+      <rect x={x} y={y} width={width} height={height} rx={radius} fill={fill} />
+      <rect x={x} y={y} width={width} height={height * 0.32} rx={radius} fill="url(#health-stripes)" />
+    </g>
+  );
+}
 
 export default function DashboardPage() {
   const { isAdmin, user } = useAuth();
@@ -94,9 +114,10 @@ export default function DashboardPage() {
   const activePercent = stats.total_animals > 0 ? Math.round((stats.active_animals / stats.total_animals) * 100) : 0;
   const monthlyHealthTotal = healthData?.monthly_records.reduce((total, month) => total + month.count, 0) ?? 0;
   const statusBalance = [
-    { label: 'Active', value: stats.active_animals, color: 'var(--emerald)' },
-    { label: 'Sold', value: stats.sold_animals, color: 'var(--amber)' },
-    { label: 'Deceased', value: stats.deceased_animals, color: 'var(--rose)' },
+    { label: 'Active', value: stats.active_animals, color: '#26cfbf' },
+    { label: 'Sold', value: stats.sold_animals, color: '#178bea' },
+    { label: 'Deceased', value: stats.deceased_animals, color: '#a3cafd' },
+    { label: 'Other', value: stats.total_animals - stats.active_animals - stats.sold_animals - stats.deceased_animals, color: '#acb4c4' },
   ].filter((item) => item.value > 0);
   const quickActions = isAdmin ? [
     { label: 'Monitor Animals', to: '/animals', icon: PawPrint },
@@ -109,28 +130,22 @@ export default function DashboardPage() {
     { label: 'Vaccination Queue', to: '/vaccinations', icon: Syringe },
     { label: 'Trace Movements', to: '/supply-chain', icon: ClipboardList },
   ];
-  const statCards = isAdmin ? [
-    { label: 'Total Animals', value: stats.total_animals, icon: PawPrint, tone: 'var(--emerald)', visual: 'livestock' as const },
-    { label: 'Active Animals', value: stats.active_animals, icon: ShieldCheck, tone: 'var(--cyan)', visual: 'verified' as const },
-    { label: 'Alerts & Due', value: pendingRecords, icon: AlertTriangle, tone: 'var(--amber)', visual: 'records' as const },
-    { label: 'Recent Events', value: activities.length, icon: Activity, tone: 'var(--indigo)', visual: 'activity' as const },
-  ] : [
-    { label: 'My Animals', value: stats.total_animals, icon: PawPrint, tone: 'var(--emerald)', visual: 'livestock' as const },
-    { label: 'Active Livestock', value: stats.active_animals, icon: Activity, tone: 'var(--cyan)', visual: 'verified' as const },
-    { label: 'Health Alerts', value: stats.health_alerts, icon: AlertTriangle, tone: 'var(--amber)', visual: 'records' as const },
-    { label: 'Due Vaccinations', value: stats.upcoming_vaccinations, icon: Syringe, tone: 'var(--rose)', visual: 'activity' as const },
-  ];
+  const eventsByDay = new Map<string, number>();
+  for (const activity of activities) {
+    const day = activity.date.slice(0, 10);
+    eventsByDay.set(day, (eventsByDay.get(day) ?? 0) + 1);
+  }
+  const eventTrend = Array.from(eventsByDay, ([day, count]) => ({ day, count })).reverse();
+
   const mobileStats = [
     { label: 'Active animals', value: stats.active_animals, note: `${activePercent}% of herd`, visual: 'ring', icon: PawPrint },
     { label: 'Needs attention', value: pendingRecords, note: 'Alerts and vaccinations', visual: 'gauge', icon: HeartPulse },
     { label: 'Recent events', value: activities.length, note: 'Latest herd activity', visual: 'bars', icon: Activity },
-    { label: isAdmin ? 'New this month' : 'Due vaccinations', value: isAdmin ? stats.recent_registrations : stats.upcoming_vaccinations, note: isAdmin ? 'Animals registered' : 'Upcoming doses', visual: 'sun', icon: isAdmin ? Sun : Syringe },
+    { label: isAdmin ? 'New animals' : 'Due vaccinations', value: isAdmin ? stats.recent_registrations : stats.upcoming_vaccinations, note: isAdmin ? 'Last 30 days' : 'Upcoming doses', visual: 'sun', icon: isAdmin ? Sun : Syringe },
   ];
 
   return (
     <div className="page-shell dashboard-page">
-      <PageHeader eyebrow={<span className="page-eyebrow">Livestock monitoring</span>} title="Livestock overview" />
-
       <div className="dashboard-mobile-summary">
         <p className="dashboard-mobile-greeting">Good Day! <strong>{user?.full_name?.trim() || 'User'}</strong></p>
         <h1>{stats.total_animals}</h1>
@@ -151,190 +166,186 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      <div className="dashboard-bento">
-        <section className="page-section dashboard-bento-health">
-          <Card className="dashboard-health-card">
-            <div className="dashboard-hero-heading">
-              <div>
-                <span className="dashboard-hero-kicker">Health activity</span>
-                <h2>Health records</h2>
-                <p>Monthly recorded events</p>
-              </div>
-              <Link to="/health-records" className="dashboard-hero-link">View records</Link>
-            </div>
-            {!healthError && healthData && <div className="dashboard-hero-value"><strong>{monthlyHealthTotal}</strong><span>records in overview</span></div>}
-            {healthError ? <div className="empty-state" role="alert">{healthError}</div> : healthData && healthData.monthly_records.length > 0 ? (
-              <ResponsiveContainer width="100%" height={135}>
-                <BarChart data={healthData.monthly_records} margin={{ top: 8, right: 10, left: -22, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="healthGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#d4ffd5" stopOpacity={1} />
-                      <stop offset="100%" stopColor="#68dba7" stopOpacity={0.72} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(221,255,228,.15)" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fill: '#d4efe0', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
-                  <YAxis tick={{ fill: '#d4efe0', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="count" fill="url(#healthGradient)" radius={[6, 6, 0, 0]} maxBarSize={50} isAnimationActive={false} />
+      <div className="herd-grid">
+        <ShareCard title="Active livestock" count={stats.active_animals} total={stats.total_animals} active />
+        <ShareCard title="New registrations" count={stats.recent_registrations} total={stats.total_animals} />
+
+        <Card className="growth-overview">
+          <h2>
+            {isAdmin ? 'Total animals' : 'My animals'}
+            <Link to="/animals" aria-label="View animals"><ArrowUpRight size={18} /></Link>
+          </h2>
+          <strong>{stats.total_animals}</strong>
+          <p>Active animals by growth stage</p>
+          {stats.growth_stage_breakdown.length ? (
+            <div className="growth-plot">
+              <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 220, height: 120 }}>
+                <BarChart data={stats.growth_stage_breakdown} margin={{ top: 10, left: 0, right: 0, bottom: 0 }}>
+                  <XAxis dataKey="stage" hide />
+                  <Tooltip {...tooltipProps} />
+                  <Bar dataKey="count" name="Animals" fill="#fff" radius={[20, 20, 20, 20]} maxBarSize={36} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
-            ) : (
-              <div className="empty-state"><HeartPulse size={38} /> No health records yet</div>
-            )}
-          </Card>
-        </section>
-
-        <section className="page-section dashboard-bento-insight">
-          <Card className="dashboard-insight-card">
-            <div className="dashboard-insight-copy">
-              <span className="dashboard-insight-eyebrow">Livestock status</span>
-              <h2>Active livestock</h2>
-              <p><strong>{activePercent}%</strong> active across {stats.total_animals} animals</p>
-            </div>
-            <div className="status-ring" style={{ '--ring-value': `${activePercent}%` } as CSSProperties}>
-              <div>
-                <strong>{activePercent}%</strong>
-                <span>active</span>
-              </div>
-            </div>
-            <div className="status-legend">
-              {statusBalance.length > 0 ? statusBalance.map((item) => (
-                <span key={item.label}><i style={{ background: item.color }} /> {item.label}: {item.value}</span>
-              )) : <span><i /> No status data</span>}
-            </div>
-            <Link to="/animals" className="dashboard-insight-link">View animals <span aria-hidden="true">↗</span></Link>
-          </Card>
-        </section>
-        <section className="page-section dashboard-bento-metrics">
-          <div className="grid-stat-tiles">
-            {statCards.map((card) => (
-              <MetricCard key={card.label} {...card} />
-            ))}
-          </div>
-        </section>
-
-        <section className="page-section dashboard-bento-activity">
-            <Card className="dashboard-activity-card">
-              <SectionTitle icon={<Activity size={20} style={{ color: 'var(--emerald)' }} />} title="Recent Activity" />
-              <div className="activity-list activity-list-tall">
-                {activityError ? <div className="empty-state" role="alert">{activityError}</div> : activities.length > 0 ? (
-                  activities.slice(0, 10).map((activity, i) => (
-                    <div key={i} className="activity-row">
-                      <span
-                        className="activity-dot"
-                        style={{
-                          background:
-                            activity.type === 'registration' ? 'var(--emerald)' :
-                            activity.type === 'health' ? 'var(--amber)' :
-                            activity.type === 'movement' ? 'var(--cyan)' : 'var(--indigo)',
-                        }}
-                      />
-                      <div className="min-w-0">
-                        <p className="activity-title">{activity.title}</p>
-                        <p className="activity-copy">
-                          <CollapsibleText text={activity.description} collapsedLength={92} />
-                        </p>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="empty-state"><Activity size={36} /> No recent activity</div>
-                )}
-              </div>
-            </Card>
-        </section>
-
-        <section className="page-section dashboard-bento-charts">
-          <div className="grid-charts">
-            <Card className="dashboard-species-card">
-              <SectionTitle icon={<PawPrint size={20} style={{ color: 'var(--emerald)' }} />} title="Species Distribution" />
-              {stats.species_breakdown.length > 0 ? (
-                <ResponsiveContainer width="100%" height={260}>
-                  <PieChart>
-                    <Pie
-                      data={stats.species_breakdown}
-                      dataKey="count"
-                      nameKey="species"
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={100}
-                      innerRadius={58}
-                      paddingAngle={5}
-                      isAnimationActive={false}
-                      stroke="var(--panel)"
-                      strokeWidth={2}
-                    >
-                      {stats.species_breakdown.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                    </Pie>
-                    <Tooltip contentStyle={tooltipStyle} />
-                    <Legend verticalAlign="top" wrapperStyle={{ paddingBottom: 22, fontSize: 12 }} formatter={(value) => <span style={{ color: 'var(--muted)' }}>{value}</span>} />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="empty-state"><PawPrint size={38} /> No species data yet</div>
-              )}
-            </Card>
-
-            <Card className="dashboard-growth-card">
-              <SectionTitle icon={<Activity size={20} style={{ color: 'var(--cyan)' }} />} title="Growth Stages" />
-              {stats.growth_stage_breakdown.length > 0 ? (
-                <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={stats.growth_stage_breakdown} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--cyan)" stopOpacity={1} />
-                        <stop offset="100%" stopColor="var(--indigo)" stopOpacity={0.75} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" />
-                    <XAxis dataKey="stage" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={{ stroke: 'var(--line)' }} tickLine={false} tickMargin={12} />
-                    <YAxis tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={12} />
-                    <Tooltip cursor={{ fill: 'var(--accent-soft)' }} contentStyle={tooltipStyle} />
-                    <Bar dataKey="count" fill="url(#barGradient)" radius={[6, 6, 0, 0]} maxBarSize={64} isAnimationActive={false} />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="empty-state"><Activity size={38} /> No growth data yet</div>
-              )}
-            </Card>
-          </div>
-        </section>
-
-        <section className="page-section dashboard-bento-command">
-            <Card className="dashboard-command-card">
-              <div className="grid-admin-tiles dashboard-command-tiles">
-                {[
-                  ...(isAdmin ? [{ label: 'Total Users', value: stats.total_users ?? 0, icon: Users, color: 'var(--indigo)' }] : []),
-                  { label: 'New this month', value: stats.recent_registrations, icon: PawPrint, color: 'var(--emerald)' },
-                  { label: 'Sold', value: stats.sold_animals, icon: ShieldCheck, color: 'var(--amber)' },
-                  { label: 'Deceased', value: stats.deceased_animals, icon: HeartPulse, color: 'var(--rose)' },
-                ].map((item) => (
-                  <div key={item.label} className="dashboard-mini-card command-stat">
-                    <item.icon size={18} style={{ color: item.color }} />
-                    <p className="metric-card-value">{item.value}</p>
-                    <p className="metric-card-label">{item.label}</p>
-                  </div>
+              <div className="growth-labels">
+                {stats.growth_stage_breakdown.map(({ stage, count }, index) => (
+                  <span key={index} title={stage + ' · ' + count}>{stage}</span>
                 ))}
               </div>
+            </div>
+          ) : <div className="plot-empty">No active animals yet</div>}
+        </Card>
 
-              <div className="dashboard-command-body">
-                <div className="dashboard-actions-panel">
-                  <h3>Quick actions</h3>
-                  <div className="workflow-list">
-                    {quickActions.map((action) => (
-                      <Link key={action.label} to={action.to} className="workflow-link">
-                        <action.icon size={17} />
-                        <span>{action.label}</span>
-                      </Link>
-                    ))}
+        <Card className="status-overview">
+          <h2>Herd status<Link to="/animals">View animals <ArrowUpRight size={14} /></Link></h2>
+          {statusBalance.length ? (
+            <div className="breakdown">
+              <div className="status-stack" aria-hidden="true">
+                {statusBalance.map(item => <i key={item.label} style={{ flexGrow: item.value, background: item.color }} />)}
+              </div>
+              <ul>
+                {statusBalance.map(item => (
+                  <li key={item.label}>
+                    <i style={{ background: item.color }} />{item.label}
+                    <small>{Math.round(item.value / stats.total_animals * 100)}%</small>
+                    <b>{item.value}</b>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : <div className="plot-empty">No status data yet</div>}
+        </Card>
+
+        <Card className="species-overview">
+          <h2>Species distribution<span>{stats.species_breakdown.length} species</span></h2>
+          {stats.species_breakdown.length ? (
+            <div className="breakdown">
+              <div className="species-plot">
+                <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 120, height: 120 }}>
+                  <PieChart>
+                    <Pie data={stats.species_breakdown} dataKey="count" nameKey="species" startAngle={90} endAngle={-270}
+                      outerRadius="98%" innerRadius="73%" paddingAngle={4} cornerRadius={6} stroke="none" isAnimationActive={false}>
+                      {stats.species_breakdown.map((item, i) => <Cell key={item.species} fill={COLORS[i % COLORS.length]} />)}
+                    </Pie>
+                    <Tooltip {...tooltipProps} allowEscapeViewBox={{ x: true }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul>
+                {stats.species_breakdown.map((item, i) => (
+                  <li key={item.species}><i style={{ background: COLORS[i % COLORS.length] }} />{item.species}<b>{item.count}</b></li>
+                ))}
+              </ul>
+            </div>
+          ) : <div className="plot-empty">No species data yet</div>}
+        </Card>
+
+        <Card className="attention-overview">
+          <h2>Needs attention<HeartPulse size={17} /></h2>
+          <div className="attention-counts">
+            <strong>{pendingRecords}</strong>
+            <div>
+              <Link to="/health-records">{stats.health_alerts} health alerts</Link>
+              <Link to="/vaccinations">{stats.upcoming_vaccinations} vaccinations due</Link>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="health-overview">
+          <h2>Monthly health records<Link to="/health-records">View records <ArrowUpRight size={14} /></Link></h2>
+          {healthError ? <div className="plot-empty" role="alert">{healthError}</div> : healthData?.monthly_records.length ? (
+            <>
+              <p>{monthlyHealthTotal} records added in the last 180 days</p>
+              <div className="health-plot">
+                <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 520, height: 160 }}>
+                  <BarChart data={healthData.monthly_records} margin={{ top: 12, bottom: 0, left: 0, right: 0 }}>
+                    <defs>
+                      <pattern id="health-stripes" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-55)">
+                        <rect width="3.5" height="5" fill="var(--panel)" />
+                      </pattern>
+                    </defs>
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tickMargin={10} tick={{ fontSize: 11 }}
+                      tickFormatter={(month: string) => /^\d{4}-\d{2}$/.test(month)
+                        ? new Date(month + '-01T00:00:00').toLocaleString('en', { month: 'short' }) : month} />
+                    <Tooltip {...tooltipProps} />
+                    <Bar name="Records" dataKey="count" fill="#a3cbfc" maxBarSize={58} shape={HealthBar}
+                      activeBar={props => <HealthBar {...props} fill="#1687e7" />} isAnimationActive={false} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </>
+          ) : <div className="plot-empty">No health records yet</div>}
+        </Card>
+
+        <Card className="events-overview">
+          <h2>Recent events<Activity size={17} /></h2>
+          {activityError ? <div className="plot-empty">Activity unavailable</div> : (
+            <>
+              <strong>{activities.length}</strong>
+              <p>Events by date</p>
+              {eventTrend.length ? (
+                <div className="event-plot">
+                  <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 220, height: 76 }}>
+                    <AreaChart data={eventTrend} margin={{ left: 5, right: 5, top: 10, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="events-fill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="white" stopOpacity=".32" />
+                          <stop offset="100%" stopColor="white" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <XAxis dataKey="day" hide />
+                      <Tooltip {...tooltipProps} />
+                      <Area type="monotone" dataKey="count" name="Events" stroke="#fff" strokeWidth={2} fill="url(#events-fill)"
+                        dot={{ r: 3, fill: '#fff' }} isAnimationActive={false} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                  <div><span>{eventTrend[0].day}</span>{eventTrend.length > 1 && <span>{eventTrend[eventTrend.length - 1].day}</span>}</div>
+                </div>
+              ) : <div className="plot-empty">No recent events</div>}
+            </>
+          )}
+        </Card>
+
+        <Card className="activity-overview">
+          <SectionTitle icon={<Activity size={20} style={{ color: 'var(--emerald)' }} />} title="Recent Activity" />
+          <div className="activity-list activity-list-tall">
+            {activityError ? <div className="empty-state" role="alert">{activityError}</div> : activities.length > 0 ? (
+              activities.slice(0, 10).map((activity, i) => (
+                <div key={i} className="activity-row">
+                  <span
+                    className="activity-dot"
+                    style={{
+                      background:
+                        activity.type === 'registration' ? 'var(--emerald)' :
+                        activity.type === 'health' ? 'var(--amber)' :
+                        activity.type === 'movement' ? 'var(--cyan)' : 'var(--indigo)',
+                    }}
+                  />
+                  <div className="min-w-0">
+                    <p className="activity-title">{activity.title}</p>
+                    <p className="activity-copy">
+                      <CollapsibleText text={activity.description} collapsedLength={92} />
+                    </p>
                   </div>
                 </div>
+              ))
+            ) : (
+              <div className="empty-state"><Activity size={36} /> No recent activity</div>
+            )}
+          </div>
+        </Card>
 
-              </div>
-            </Card>
-        </section>
-
+        <Card className="quick-overview">
+          <h2>Quick actions</h2>
+          <div className="workflow-list">
+            {quickActions.map(action => (
+              <Link key={action.label} to={action.to} className="workflow-link">
+                <action.icon size={17} />
+                <span>{action.label}</span>
+                {action.to === '/users' && <b>{stats.total_users ?? 0} users</b>}
+              </Link>
+            ))}
+          </div>
+        </Card>
       </div>
     </div>
   );

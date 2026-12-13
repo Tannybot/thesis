@@ -13,7 +13,8 @@ export default function TopNav() {
           end={item.path === '/'}
           className={({ isActive }) => `top-nav-link${isActive ? ' active' : ''}`}
         >
-          {item.label}
+          <item.icon size={20} aria-hidden="true" />
+          <span>{item.label}</span>
         </NavLink>
       ))}
     </nav>
