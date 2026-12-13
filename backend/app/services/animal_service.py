@@ -1,8 +1,9 @@
 """
 Animal service — business logic for animal registration, UID generation, etc.
 """
-import uuid
 import os
+import secrets
+from string import ascii_uppercase, digits
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
@@ -12,13 +13,17 @@ from app.models.user import User
 from app.schemas.animal import AnimalCreate, AnimalUpdate
 from app.services.qr_service import generate_qr_code
 
+SERIAL_ALPHABET = ascii_uppercase + digits
+
 
 def generate_animal_uid(species: str) -> str:
-    """Generate an animal ID with a 48-bit random suffix."""
+    """Keep the species and year prefix and issue a six-character mixed serial."""
     year = datetime.now(timezone.utc).year
-    short_id = uuid.uuid4().hex[:12].upper()
     species_code = species.upper()[:5]
-    return f"LV-{species_code}-{year}-{short_id}"
+    while True:
+        serial = "".join(secrets.choice(SERIAL_ALPHABET) for _ in range(6))
+        if not serial.isalpha() and not serial.isdigit():
+            return f"LV-{species_code}-{year}-{serial}"
 
 
 def create_animal(db: Session, data: AnimalCreate, current_user: User, commit: bool = True) -> Animal:

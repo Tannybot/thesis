@@ -5,6 +5,8 @@ from unittest.mock import patch
 from datetime import date, datetime, timezone
 
 from fastapi import HTTPException
+from PIL import Image, ImageChops
+import qrcode
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -25,6 +27,7 @@ from app.schemas.health_record import HealthRecordCreate, HealthRecordUpdate
 from app.schemas.treatment import TreatmentCreate
 from app.schemas.vaccination import VaccinationCreate
 from app.schemas.movement import MovementCreate
+from app.services import qr_service
 
 
 class AnimalRecordAccessTests(unittest.TestCase):
@@ -131,6 +134,68 @@ class AnimalRecordAccessTests(unittest.TestCase):
             self.assertEqual(len(result), 2)
             self.assertEqual(self.db.query(Animal).count(), 3)
             self.assertEqual({item.owner_id for item in result}, {self.owner.id})
+            for item, species_code in zip(result, ("CATTL", "GOAT")):
+                prefix, species, year, serial = item.animal_uid.split("-")
+                self.assertEqual((prefix, species, year), ("LV", species_code, str(datetime.now(timezone.utc).year)))
+                self.assertRegex(serial, r"^[A-Z0-9]{6}$")
+                self.assertRegex(serial, r"[A-Z]")
+                self.assertRegex(serial, r"[0-9]")
+
+    def test_serial_retry_and_qr_trace_preserve_existing_identifiers(self):
+        year = datetime.now(timezone.utc).year
+        self.animal.animal_uid = f"LV-CATTL-{year}-A1B2C3"
+        self.db.commit()
+        # Skip unmixed candidates, then retry a serial already assigned to another animal.
+        with tempfile.TemporaryDirectory() as directory, patch(
+            "app.services.qr_service.QR_CODE_DIR", directory
+        ), patch("app.services.animal_service.secrets.choice",
+                 side_effect="ABCDEF123456A1B2C3Z9Y8X7"):
+            created = animals.register_animal(
+                AnimalCreate(species="cattle", gender="female"), self.db, self.owner
+            )
+            self.assertEqual(created.animal_uid, f"LV-CATTL-{year}-Z9Y8X7")
+            qr = self.db.query(QRCode).filter_by(animal_id=created.id).one()
+            self.assertTrue(qr.qr_data.endswith("/" + created.animal_uid))
+            self.assertTrue(Path(qr.qr_image_path).is_file())
+            trace = qr_codes.public_trace_animal(created.animal_uid, self.db)
+            self.assertEqual(trace["animal"]["animal_uid"], created.animal_uid)
+
+    def test_existing_qr_gets_printed_uid_below_unchanged_scan_area(self):
+        uid = "LV-CATTL-2026-A7B3X9"
+        self.animal.animal_uid = uid
+        url = qr_service.build_qr_data(uid)
+        original = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_H)
+        original.add_data(url)
+        code = original.make_image(fill_color="#1a1a2e", back_color="white").get_image()
+        with tempfile.TemporaryDirectory() as directory, patch.object(qr_service, "QR_CODE_DIR", directory):
+            old_path = Path(directory) / f"qr_{uid}.png"
+            code.save(old_path)
+            self.db.add(QRCode(animal_id=self.animal.id, qr_data=url, qr_image_path=str(old_path)))
+            self.db.commit()
+            response = qr_codes.get_qr_code(self.animal.id, self.db, self.owner)
+            with Image.open(response.path) as label:
+                self.assertEqual(label.width, code.width)
+                self.assertGreater(label.height, code.height)
+                scan_area = label.crop((0, 0, code.width, code.height))
+                self.assertIsNone(ImageChops.difference(scan_area, code).getbbox())
+                caption = label.crop((0, code.height, label.width, label.height))
+                ink = ImageChops.invert(caption).getbbox()
+                self.assertIsNotNone(ink)
+                self.assertGreater(ink[0], 0)
+                self.assertLess(ink[2], label.width)
+                self.assertLess(ink[3], caption.height)
+            with patch("app.routers.qr_codes.generate_qr_code") as generate:
+                cached = qr_codes.get_qr_code(self.animal.id, self.db, self.owner)
+                self.assertEqual(cached.path, response.path)
+                generate.assert_not_called()
+
+    def test_legacy_qr_serials_still_resolve(self):
+        for serial in ("0001S", "123456ABCDEF"):
+            uid = f"LV-CATTL-2026-{serial}"
+            self.animal.animal_uid = uid
+            self.db.commit()
+            trace = qr_codes.public_trace_animal(uid, self.db)
+            self.assertEqual(trace["animal"]["animal_uid"], uid)
 
     def test_aggregate_lists_include_only_visible_animals(self):
         self.db.add_all([

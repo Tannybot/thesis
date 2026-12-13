@@ -3417,13 +3417,31 @@ textarea.input-field {
   .min-\[480px\]\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+.qr-print-area { display: none; }
+
 @media print {
-  body * { visibility: hidden; }
-  .qr-print-area,
-  .qr-print-area * { visibility: visible; }
+  :root[data-theme] body:has(> .qr-print-area) {
+    min-height: 0;
+    background: white;
+  }
+  body:has(> .qr-print-area) > #root { display: none; }
   .qr-print-area {
-    position: absolute;
-    left: 0;
-    top: 0;
+    display: block;
+    break-inside: avoid;
+    text-align: center;
+    color: black;
+  }
+  .qr-print-area img {
+    display: block;
+    width: min(100%, 130mm);
+    height: auto;
+    max-height: 75vh;
+    object-fit: contain;
+    margin-inline: auto;
+  }
+  .qr-print-area figcaption {
+    font-size: 16pt;
+    font-weight: 600;
+    overflow-wrap: anywhere;
   }
 }

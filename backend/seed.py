@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from app.database import SessionLocal, engine, Base
 from app.models import Role, User, Animal, HealthRecord, Treatment, Vaccination, Movement, QRCode
 from app.utils.security import hash_password
+from app.services.animal_service import generate_animal_uid
 from app.services.qr_service import generate_qr_code
 from app.config import settings
 
@@ -96,7 +97,7 @@ def seed():
 
         created_animals = []
         for i, adata in enumerate(animals_data):
-            uid = f"LV-{adata['species'].upper()[:5]}-2026-{str(i+1).zfill(4)}S"
+            uid = generate_animal_uid(adata["species"])
             animal = Animal(
                 animal_uid=uid,
                 name=adata["name"],

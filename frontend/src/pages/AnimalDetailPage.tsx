@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft, QrCode, Heart, Pill, Syringe, Truck,
@@ -191,7 +192,7 @@ export default function AnimalDetailPage() {
           <div className="animal-detail-qr">
             <button
               type="button"
-              className="qr-print-area animal-detail-qr-box animal-detail-qr-trigger"
+              className="animal-detail-qr-box animal-detail-qr-trigger"
               onClick={() => {
                 if (qrBlobUrl && !qrBroken) setQrFullscreen(true);
               }}
@@ -490,20 +491,13 @@ export default function AnimalDetailPage() {
       </div>
     )}
     
-    {/* Dedicated QR Code Print Layout */}
-    <div className="hidden print:flex flex-col items-center justify-center w-full min-h-screen bg-white">
-       <div className="flex flex-col items-center justify-center p-12">
-          {qrBlobUrl ? (
-             <img src={qrBlobUrl} alt="QR Code" className="w-[500px] h-[500px] object-contain mb-12" />
-          ) : (
-             <div className="w-[500px] h-[500px] flex items-center justify-center border-4 border-dashed border-gray-400 mb-12 rounded-[24px]">
-                 <QrCode size={160} className="text-gray-400" />
-             </div>
-          )}
-          <h1 className="text-7xl font-black text-black tracking-widest leading-none mb-6">{animal.animal_uid}</h1>
-          <p className="text-4xl font-bold text-gray-400 uppercase tracking-[0.2em]">{animal.name || 'System ID'}</p>
-       </div>
-    </div>
+    {qrBlobUrl && !qrBroken && createPortal(
+      <figure className="qr-print-area">
+        <img src={qrBlobUrl} alt={`QR code and serial number ${animal.animal_uid}`} />
+        {animal.name && <figcaption>{animal.name}</figcaption>}
+      </figure>,
+      document.body,
+    )}
     </>
   );
 }
