@@ -2,6 +2,11 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 type Props = { children: ReactNode };
 type State = { failed: boolean };
+const chunkRetryKey = 'herdscan-chunk-retry';
+
+function isChunkLoadError(error: Error): boolean {
+  return /failed to fetch dynamically imported module|importing a module script failed|loading chunk .* failed|chunkloaderror/i.test(error.message);
+}
 
 export default class AppErrorBoundary extends Component<Props, State> {
   state: State = { failed: false };
@@ -12,6 +17,17 @@ export default class AppErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Page rendering failed', error, info);
+    if (!isChunkLoadError(error)) return;
+
+    try {
+      const route = window.location.pathname;
+      const previous = JSON.parse(sessionStorage.getItem(chunkRetryKey) || 'null') as { route?: string; at?: number } | null;
+      if (previous?.route === route && Date.now() - (previous.at || 0) < 60_000) return;
+      sessionStorage.setItem(chunkRetryKey, JSON.stringify({ route, at: Date.now() }));
+      window.location.reload();
+    } catch {
+      // Keep the recovery panel visible if storage is unavailable.
+    }
   }
 
   render() {

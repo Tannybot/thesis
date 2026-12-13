@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { Beef, Filter, Pencil, Plus, QrCode, Search, Sprout, Trash2, TrendingUp, Weight, X } from 'lucide-react';
 import api from '@/lib/api';
-import type { Animal } from '@/types';
+import type { Animal, PaginatedResponse } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import Dialog from '@/components/ui/Dialog';
@@ -16,7 +16,30 @@ function animalTitle(animal: Animal) {
 }
 
 function requestError(err: unknown, fallback: string): string {
-  return axios.isAxiosError<{ detail?: string }>(err) ? err.response?.data?.detail || fallback : fallback;
+  if (!axios.isAxiosError<{ detail?: unknown }>(err)) return fallback;
+  const detail = err.response?.data?.detail;
+  return typeof detail === 'string' && detail.trim() ? detail : fallback;
+}
+
+function isAnimalPage(value: unknown): value is PaginatedResponse<Animal> {
+  if (!value || typeof value !== 'object') return false;
+  const page = value as Record<string, unknown>;
+  return typeof page.total === 'number'
+    && Number.isFinite(page.total)
+    && Array.isArray(page.animals)
+    && page.animals.every((animal: unknown) => {
+      if (!animal || typeof animal !== 'object') return false;
+      const item = animal as Record<string, unknown>;
+      return typeof item.id === 'number'
+        && typeof item.animal_uid === 'string'
+        && typeof item.species === 'string'
+        && typeof item.gender === 'string'
+        && typeof item.status === 'string'
+        && (item.name == null || typeof item.name === 'string')
+        && (item.breed == null || typeof item.breed === 'string')
+        && (item.weight == null || typeof item.weight === 'number')
+        && (item.growth_stage == null || typeof item.growth_stage === 'string');
+    });
 }
 
 export default function AnimalsPage() {
@@ -49,7 +72,14 @@ export default function AnimalsPage() {
       if (appliedSearch) params.search = appliedSearch;
       if (species) params.species = species;
       if (statusFilter) params.status = statusFilter;
-      const res = await api.get('/animals/', { params });
+      const res = await api.get<unknown>('/animals/', { params });
+      if (!isAnimalPage(res.data)) {
+        console.error('Animals API returned an unexpected response shape');
+        setAnimals([]);
+        setTotal(0);
+        setError('Animals could not be displayed because the server returned an unexpected response. Please try again later.');
+        return;
+      }
       setAnimals(res.data.animals);
       setTotal(res.data.total);
     } catch (err) {
