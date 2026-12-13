@@ -234,6 +234,7 @@ export default function AnimalDetailPage() {
             key={tab.key}
             className={`animal-detail-tab ${activeTab === tab.key ? 'active' : ''}`}
             onClick={() => setActiveTab(tab.key)}
+            aria-pressed={activeTab === tab.key}
           >
             <tab.icon size={18} />
             <span>{tab.label}</span>

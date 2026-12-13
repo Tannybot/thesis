@@ -26,6 +26,7 @@ export default function AppLayout() {
 
   return (
     <div className={`app-layout${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Sidebar collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((current) => !current)} />
       <div className="app-main">
         <header className="app-header">
@@ -36,7 +37,7 @@ export default function AppLayout() {
           <ProfileMenu />
         </header>
 
-        <main className="app-content">
+        <main className="app-content" id="main-content" tabIndex={-1}>
           <Suspense fallback={<PageSkeleton />}><Outlet /></Suspense>
         </main>
       </div>
