@@ -467,6 +467,15 @@ body { font-size: 14px; line-height: 1.58; }
 .animal-meta-icon { place-self: center; }
 .animal-meta-copy { gap: 3px; }
 .animal-card-actions { margin-top: 14px; padding-top: 14px; }
+.animal-card-actions .btn { min-height: 44px; gap: 8px; }
+.animal-action-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.animal-action-identity .animal-card-uid { white-space: normal; }
 @container (max-width: 282px) {
   .animal-meta-grid { grid-template-columns: minmax(0, 1fr); }
   .animal-card-actions .btn { padding-inline: 6px; }

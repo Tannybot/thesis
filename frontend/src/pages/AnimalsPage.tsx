@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { Beef, Filter, Pencil, Plus, QrCode, Search, Sprout, Trash2, TrendingUp, Weight, X } from 'lucide-react';
@@ -43,8 +43,10 @@ function isAnimalPage(value: unknown): value is PaginatedResponse<Animal> {
     });
 }
 
+type AnimalAction = { kind: 'edit' | 'delete'; animal: Animal };
+
 export default function AnimalsPage() {
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -54,8 +56,7 @@ export default function AnimalsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [animalToRename, setAnimalToRename] = useState<Animal | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [action, setAction] = useState<AnimalAction | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -81,6 +82,8 @@ export default function AnimalsPage() {
         setError('Animals could not be displayed because the server returned an unexpected response. Please try again later.');
         return;
       }
+      const lastPage = Math.max(1, Math.ceil(res.data.total / 20));
+      if (page > lastPage) setPage(lastPage);
       setAnimals(res.data.animals);
       setTotal(res.data.total);
     } catch (err) {
@@ -110,32 +113,24 @@ export default function AnimalsPage() {
     return `badge ${classes[status] || 'badge-active'}`;
   }
 
-  async function handleDelete(animal: Animal) {
-    const confirmed = window.confirm('Are you sure you want to delete this animal?');
-    if (!confirmed) return;
-
+  function openAction(kind: AnimalAction['kind'], animal: Animal) {
     setNotice('');
-    setError('');
-    setDeletingId(animal.id);
-    try {
-      await api.delete(`/animals/${animal.id}`);
-      if (animals.length === 1 && page > 1) setPage(page - 1);
-      else await loadAnimals();
-      setNotice('Animal deleted successfully.');
-    } catch (err: unknown) {
-      setError(requestError(err, 'Failed to delete animal.'));
-    } finally {
-      setDeletingId(null);
-    }
+    setAction({ kind, animal });
   }
 
-  function handleRenameSuccess(updatedAnimal: Animal) {
-    setAnimals((current) => current.map((animal) => (
-      animal.id === updatedAnimal.id ? updatedAnimal : animal
-    )));
-    setAnimalToRename(null);
-    setNotice('Animal renamed successfully.');
-    if (page > 1) setPage(1);
+  const closeAction = useCallback(() => setAction(null), []);
+
+  function handleSaved(updated: Animal) {
+    closeAction();
+    setNotice('Animal updated successfully.');
+    setAnimals((current) => current.map((animal) => animal.id === updated.id ? updated : animal));
+    if (appliedSearch) void loadAnimals();
+  }
+
+  function handleDeleted() {
+    closeAction();
+    setNotice('Animal deleted successfully.');
+    if (animals.length === 1 && page > 1) setPage(page - 1);
     else void loadAnimals();
   }
 
@@ -271,24 +266,24 @@ export default function AnimalsPage() {
                   </div>
                 </Link>
 
-                {!isAdmin && (
-                  <div className="animal-card-actions">
+                {(isAdmin || user?.id === animal.owner_id) && (
+                  <div className="animal-card-actions" role="group" aria-label={`Actions for ${animalTitle(animal)} (${animal.animal_uid})`}>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      onClick={() => { setNotice(''); setError(''); setAnimalToRename(animal); }}
-                      disabled={deletingId === animal.id}
+                      aria-haspopup="dialog"
+                      onClick={() => openAction('edit', animal)}
                     >
-                      <Pencil size={14} />
-                      Rename
+                      <Pencil size={15} aria-hidden="true" />
+                      Edit
                     </button>
                     <button
                       type="button"
                       className="btn btn-danger btn-sm"
-                      onClick={() => handleDelete(animal)}
-                      disabled={deletingId === animal.id}
+                      aria-haspopup="dialog"
+                      onClick={() => openAction('delete', animal)}
                     >
-                      {deletingId === animal.id ? <div className="spinner w-4 h-4 border-2" /> : <Trash2 size={14} />}
+                      <Trash2 size={15} aria-hidden="true" />
                       Delete
                     </button>
                   </div>
@@ -320,85 +315,125 @@ export default function AnimalsPage() {
         />
       )}
 
-      {animalToRename && (
-        <RenameAnimalModal
-          animal={animalToRename}
-          onClose={() => setAnimalToRename(null)}
-          onRenamed={handleRenameSuccess}
+      {action && (
+        <AnimalActionDialog
+          action={action}
+          onClose={closeAction}
+          onSaved={handleSaved}
+          onDeleted={handleDeleted}
         />
       )}
     </div>
   );
 }
 
-function RenameAnimalModal({
-  animal,
+function AnimalActionDialog({
+  action: { animal, kind },
   onClose,
-  onRenamed,
+  onSaved,
+  onDeleted,
 }: {
-  animal: Animal;
+  action: AnimalAction;
   onClose: () => void;
-  onRenamed: (animal: Animal) => void;
+  onSaved: (animal: Animal) => void;
+  onDeleted: () => void;
 }) {
-  const [name, setName] = useState(animal.name || '');
+  const deleting = kind === 'delete';
+  const title = deleting ? 'Delete Animal' : 'Edit Animal';
+  const [name, setName] = useState(animal.name ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => {
+    if (!submitting) onClose();
+  }, [onClose, submitting]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    if (deleting) cancel.current?.focus();
+    else input.current?.select();
+  }, [deleting]);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (submitting) return;
     const cleanName = name.trim();
-
-    if (cleanName.length < 2) {
-      setError('Animal name must be at least 2 characters.');
+    if (!deleting && cleanName.length < 2) {
+      setError('Enter a name with at least 2 characters.');
+      input.current?.focus();
       return;
     }
 
     setSubmitting(true);
     setError('');
     try {
-      const res = await api.put(`/animals/${animal.id}`, { name: cleanName });
-      onRenamed(res.data);
-    } catch (err: unknown) {
-      setError(requestError(err, 'Failed to rename animal.'));
-    } finally {
+      if (deleting) {
+        await api.delete(`/animals/${animal.id}`);
+        onDeleted();
+      } else {
+        const response = await api.put<Animal>(`/animals/${animal.id}`, { name: cleanName });
+        onSaved(response.data);
+      }
+    } catch (err) {
+      setError(requestError(err, deleting ? 'Could not delete this animal.' : 'Could not save changes.'));
       setSubmitting(false);
     }
   }
 
   return (
-    <Dialog label="Rename Animal" onClose={onClose}>
-        <div className="modal-header">
-          <h2 className="text-lg font-bold text-white">Rename Animal</h2>
-          <button onClick={onClose} className="btn btn-ghost btn-sm" aria-label="Close">Close</button>
-        </div>
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body space-y-4">
-            {error && (
-              <div className="p-3 rounded-xl text-sm" style={{ background: 'rgba(251, 113, 133, 0.12)', border: '1px solid rgba(251, 113, 133, 0.25)', color: 'var(--rose)' }}>
-                {error}
-              </div>
-            )}
+    <Dialog label={title} onClose={close}>
+      <div className="modal-header">
+        <h2 className="text-lg font-bold">{title}</h2>
+        <button type="button" onClick={close} disabled={submitting} className="btn btn-ghost btn-sm" aria-label="Close">
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+      <form onSubmit={handleSubmit} aria-busy={submitting}>
+        <div className="modal-body space-y-4">
+          <div className="animal-action-identity">
+            <span className="animal-icon"><Beef size={24} aria-hidden="true" /></span>
             <div>
-              <label className="input-label" htmlFor="rename-animal-name">Animal Name *</label>
+              <strong>{animalTitle(animal)}</strong>
+              <p className="animal-card-uid">#{animal.animal_uid}</p>
+            </div>
+          </div>
+          {deleting ? (
+            <p className="text-sm">
+              This permanently deletes the animal, its QR code, and all linked health, treatment,
+              vaccination, and movement records. This cannot be undone.
+            </p>
+          ) : (
+            <div>
+              <label className="input-label" htmlFor="edit-animal-name">Animal Name *</label>
               <input
-                id="rename-animal-name"
+                ref={input}
+                id="edit-animal-name"
                 className="input-field"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(event) => { setName(event.target.value); setError(''); }}
                 minLength={2}
+                maxLength={100}
+                disabled={submitting}
                 required
-                autoFocus
               />
             </div>
-            <p className="text-sm" style={{ color: 'var(--muted)' }}>UID: {animal.animal_uid}</p>
-          </div>
-          <div className="modal-footer">
-            <button type="button" onClick={onClose} className="btn btn-secondary" disabled={submitting}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? <div className="spinner w-4 h-4 border-2" /> : 'Save Name'}
-            </button>
-          </div>
-        </form>
+          )}
+          {error && <div className="form-error" role="alert">{error}</div>}
+        </div>
+        <div className="modal-footer">
+          <button type="button" ref={cancel} onClick={close} className="btn btn-secondary" disabled={submitting}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className={deleting ? 'btn btn-danger' : 'btn btn-primary'}
+            disabled={submitting || (!deleting && name.trim() === animal.name)}
+          >
+            {submitting && <span className="spinner w-4 h-4 border-2" aria-hidden="true" />}
+            {deleting ? (submitting ? 'Deleting...' : 'Delete Animal') : (submitting ? 'Saving...' : 'Save Changes')}
+          </button>
+        </div>
+      </form>
     </Dialog>
   );
 }
