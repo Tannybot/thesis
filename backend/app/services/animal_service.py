@@ -10,6 +10,7 @@ from fastapi import HTTPException, status
 from app.models.animal import Animal
 from app.models.qr_code import QRCode
 from app.models.user import User
+from app.middleware.auth import require_animal_access, require_creator
 from app.schemas.animal import AnimalCreate, AnimalUpdate
 from app.services.qr_service import generate_qr_code
 
@@ -74,30 +75,27 @@ def create_animal(db: Session, data: AnimalCreate, current_user: User, commit: b
     return animal
 
 
-def update_animal(db: Session, animal_id: int, data: AnimalUpdate, current_user: object) -> Animal:
-    """Rename an existing animal record."""
-    animal = db.query(Animal).filter(Animal.id == animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Animal not found")
+def update_animal(db: Session, animal_id: int, data: AnimalUpdate, current_user: User) -> Animal:
+    """Edit animal details without changing its identity or registration."""
+    animal = require_animal_access(db, animal_id, current_user)
+    require_creator(animal.registered_by, current_user)
 
-    # Only owner or admin can update
-    if current_user.role.name != "admin" and animal.owner_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
-
-    animal.name = data.name
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(animal, field, value)
     db.commit()
     db.refresh(animal)
     return animal
 
 
-def delete_animal(db: Session, animal_id: int, current_user: object) -> None:
-    """Delete an animal record if the user owns it or is an admin."""
-    animal = db.query(Animal).filter(Animal.id == animal_id).first()
-    if not animal:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Animal not found")
-
-    if current_user.role.name != "admin" and animal.owner_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+def delete_animal(db: Session, animal_id: int, current_user: User) -> None:
+    """Protect records that would otherwise be removed by the animal cascade."""
+    animal = require_animal_access(db, animal_id, current_user)
+    require_creator(animal.registered_by, current_user)
+    if current_user.role.name != "admin":
+        db.query(Animal.id).filter_by(id=animal.id).with_for_update().one()
+        for records in (animal.health_records, animal.treatments, animal.vaccinations, animal.movements):
+            if any(record.recorded_by != current_user.id for record in records):
+                raise HTTPException(409, "An administrator must delete this animal because it has records from another creator.")
 
     db.delete(animal)
     db.commit()

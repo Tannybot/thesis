@@ -26,7 +26,7 @@ from app.schemas.animal import AnimalCreate, AnimalBatchCreate
 from app.schemas.health_record import HealthRecordCreate, HealthRecordUpdate
 from app.schemas.treatment import TreatmentCreate
 from app.schemas.vaccination import VaccinationCreate
-from app.schemas.movement import MovementCreate
+from app.schemas.movement import MovementCreate, MovementUpdate
 from app.services import qr_service
 
 
@@ -94,6 +94,36 @@ class AnimalRecordAccessTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as error:
             health_records.update_health_record(self.record.id, HealthRecordUpdate(description=None), self.db, self.owner)
         self.assertEqual(error.exception.status_code, 422)
+
+    def test_deleting_health_record_cannot_modify_another_creators_treatment(self):
+        treatment = Treatment(animal_id=self.animal.id, health_record_id=self.record.id,
+                              treatment_type="therapy", treatment_date=date.today(), recorded_by=self.other.id)
+        self.db.add(treatment)
+        self.db.commit()
+        with self.assertRaises(HTTPException) as error:
+            health_records.delete_health_record(self.record.id, self.db, self.owner)
+        self.assertEqual(error.exception.status_code, 409)
+        self.assertEqual(treatment.health_record_id, self.record.id)
+        self.other.role = Role(name="admin")
+        self.db.commit()
+        health_records.delete_health_record(self.record.id, self.db, self.other)
+        self.db.refresh(treatment)
+        self.assertIsNone(treatment.health_record_id)
+
+    def test_correcting_and_deleting_movements_restores_status(self):
+        def log(kind):
+            data = MovementCreate(animal_id=self.animal.id, movement_type=kind, from_location="A",
+                                  to_location="B", departure_date=datetime.now(timezone.utc))
+            return movements.create_movement(data, self.db, self.owner)
+
+        sale = log("sale")
+        transfer = log("transfer")
+        movements.update_movement(transfer.id, MovementUpdate(movement_type="slaughter"), self.db, self.owner)
+        self.assertEqual(self.animal.status, "deceased")
+        movements.delete_movement(transfer.id, self.db, self.owner)
+        self.assertEqual(self.animal.status, "sold")
+        movements.delete_movement(sale.id, self.db, self.owner)
+        self.assertEqual(self.animal.status, "active")
 
     def test_animal_notes_are_returned_to_owner(self):
         self.animal.notes = "Keep separate during treatment"

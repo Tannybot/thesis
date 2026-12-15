@@ -30,13 +30,19 @@ class AnimalBatchCreate(BaseModel, extra="forbid", str_strip_whitespace=True):
 
 
 class AnimalUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
-    name: str = Field(..., min_length=2, max_length=100)
+    name: Optional[str] = Field(None, min_length=2, max_length=100)
+    breed: Optional[str] = Field(None, max_length=100)
+    date_of_birth: Optional[date] = None
+    gender: Optional[str] = Field(None, pattern="^(male|female)$")
+    weight: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
+    growth_stage: Optional[str] = Field(None, max_length=50)
+    notes: Optional[str] = Field(None, max_length=8000)
 
-    @field_validator("name", mode="before")
+    @field_validator("gender")
     @classmethod
-    def strip_name(cls, value: str) -> str:
-        if isinstance(value, str):
-            return value.strip()
+    def require_gender(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("Gender cannot be null")
         return value
 
 

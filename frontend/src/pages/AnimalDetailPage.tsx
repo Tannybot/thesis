@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, QrCode, Heart, Pill, Syringe, Truck,
   Beef, Calendar, Printer, Download, Activity, ClipboardList, X
@@ -11,6 +11,13 @@ import CollapsibleText from '@/components/ui/CollapsibleText';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import PageHeader from '@/components/ui/PageHeader';
 import AnimalGallery from '@/components/AnimalGallery';
+import RecordDialog from '@/components/records/RecordDialog';
+import RecordRow from '@/components/records/RecordRow';
+import { timestamp, type AnimalRecord } from '@/components/records/fields';
+import { HealthRecordsTable } from './HealthRecordsPage';
+import { TreatmentsTable } from './TreatmentsPage';
+import { VaccinationsTable } from './VaccinationsPage';
+import { AnimalActionButtons, AnimalActionDialog, type AnimalAction } from './AnimalsPage';
 
 function AnimalFields({ fields }: { fields: [string, string][] }) {
   return (
@@ -27,6 +34,9 @@ function AnimalFields({ fields }: { fields: [string, string][] }) {
 
 export default function AnimalDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [action, setAction] = useState<AnimalAction | null>(null);
+  const [selected, setSelected] = useState<AnimalRecord | null>(null);
   const [animal, setAnimal] = useState<AnimalDetail | null>(null);
   const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
   const [healthRecords, setHealthRecords] = useState<HealthRecord[]>([]);
@@ -185,7 +195,7 @@ export default function AnimalDetailPage() {
               <p className="animal-detail-uid">#{animal.animal_uid}</p>
             </div>
             <div className="animal-detail-metrics">
-              {animal.weight ? (
+              {animal.weight != null ? (
                 <div className="animal-detail-chip">
                   <span>Weight</span>
                   <strong>{animal.weight} kg</strong>
@@ -290,7 +300,7 @@ export default function AnimalDetailPage() {
                 ['Breed', animal.breed || 'N/A'],
                 ['Gender', animal.gender],
                 ['Date of Birth', animal.date_of_birth || 'N/A'],
-                ['Weight', animal.weight ? `${animal.weight} kg` : 'N/A'],
+                ['Weight', animal.weight != null ? `${animal.weight} kg` : 'N/A'],
                 ['Growth Stage', animal.growth_stage || 'N/A'],
               ]} />
             </section>
@@ -307,6 +317,7 @@ export default function AnimalDetailPage() {
                 ['Owner', animal.owner_name],
                 ['Registered', new Date(animal.created_at).toLocaleDateString()],
               ]} />
+              <AnimalActionButtons animal={animal} onAction={setAction} />
               {animal.notes && (
                 <div className="animal-detail-notes">
                   <span className="animal-identity-label">Notes</span>
@@ -324,91 +335,24 @@ export default function AnimalDetailPage() {
               </h2>
               <div className="animal-summary-list">
                 {[
-                  { label: 'Health Records', count: animal.health_records_count },
-                  { label: 'Treatments', count: animal.treatments_count },
-                  { label: 'Vaccinations', count: animal.vaccinations_count },
-                  { label: 'Movements', count: animal.movements_count },
+                  { tab: 'health', label: 'Health Records', count: animal.health_records_count },
+                  { tab: 'treatments', label: 'Treatments', count: animal.treatments_count },
+                  { tab: 'vaccinations', label: 'Vaccinations', count: animal.vaccinations_count },
+                  { tab: 'supply-chain', label: 'Movements', count: animal.movements_count },
                 ].map((item) => (
-                  <div key={item.label} className="animal-summary-row">
+                  <button key={item.tab} type="button" className="animal-summary-row cursor-pointer" onClick={() => setActiveTab(item.tab)}>
                     <span>{item.label}</span>
                     <strong>{item.count}</strong>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
           </div>
         )}
 
-        {activeTab === 'health' && (
-          <div className="glass-card table-wrapper min-w-0">
-            <table className="data-table">
-              <thead>
-                <tr><th>Date</th><th>Type</th><th>Description</th><th>Severity</th><th>Diagnosis</th><th>Recorded By</th></tr>
-              </thead>
-              <tbody>
-                {healthRecords.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center py-8" style={{ color: 'var(--muted)' }}>No health records</td></tr>
-                ) : healthRecords.map((r) => (
-                  <tr key={r.id}>
-                    <td data-label="Date" className="whitespace-nowrap">{r.record_date}</td>
-                    <td data-label="Type" className="capitalize">{r.record_type}</td>
-                    <td data-label="Description" className="max-w-[340px]"><CollapsibleText text={r.description} collapsedLength={90} /></td>
-                    <td data-label="Severity">{r.severity && <span className={`badge badge-${r.severity}`}>{r.severity}</span>}</td>
-                    <td data-label="Diagnosis">{r.diagnosis || '—'}</td>
-                    <td data-label="Recorded by">{r.recorder_name}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {activeTab === 'treatments' && (
-          <div className="glass-card table-wrapper min-w-0">
-            <table className="data-table">
-              <thead>
-                <tr><th>Date</th><th>Type</th><th>Medication</th><th>Dosage</th><th>Administered By</th><th>Next Date</th></tr>
-              </thead>
-              <tbody>
-                {treatments.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center py-8" style={{ color: 'var(--muted)' }}>No treatments</td></tr>
-                ) : treatments.map((t) => (
-                  <tr key={t.id}>
-                    <td data-label="Date" className="whitespace-nowrap">{t.treatment_date}</td>
-                    <td data-label="Type" className="capitalize">{t.treatment_type}</td>
-                    <td data-label="Medication">{t.medication || '—'}</td>
-                    <td data-label="Dosage">{t.dosage || '—'}</td>
-                    <td data-label="Administered by">{t.administered_by || '—'}</td>
-                    <td data-label="Next date">{t.next_treatment_date || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {activeTab === 'vaccinations' && (
-          <div className="glass-card table-wrapper min-w-0">
-            <table className="data-table">
-              <thead>
-                <tr><th>Date</th><th>Vaccine</th><th>Batch #</th><th>Administered By</th><th>Next Due</th></tr>
-              </thead>
-              <tbody>
-                {vaccinations.length === 0 ? (
-                  <tr><td colSpan={5} className="text-center py-8" style={{ color: 'var(--muted)' }}>No vaccinations</td></tr>
-                ) : vaccinations.map((v) => (
-                  <tr key={v.id}>
-                    <td data-label="Date" className="whitespace-nowrap">{v.vaccination_date}</td>
-                    <td data-label="Vaccine">{v.vaccine_name}</td>
-                    <td data-label="Batch #" className="font-mono text-sm">{v.batch_number || '—'}</td>
-                    <td data-label="Administered by">{v.administered_by || '—'}</td>
-                    <td data-label="Next due">{v.next_due_date || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {activeTab === 'health' && <HealthRecordsTable records={healthRecords} onOpen={setSelected} />}
+        {activeTab === 'treatments' && <TreatmentsTable records={treatments} onOpen={setSelected} />}
+        {activeTab === 'vaccinations' && <VaccinationsTable records={vaccinations} onOpen={setSelected} />}
 
         {activeTab === 'supply-chain' && (
           <div className="glass-card table-wrapper min-w-0">
@@ -420,15 +364,14 @@ export default function AnimalDetailPage() {
                 {movements.length === 0 ? (
                   <tr><td colSpan={7} className="text-center py-8" style={{ color: 'var(--muted)' }}>No movements recorded</td></tr>
                 ) : movements.map((m) => (
-                  <tr key={m.id}>
-                    <td data-label="Date" className="whitespace-nowrap">{new Date(m.departure_date).toLocaleDateString()}</td>
+                  <RecordRow key={m.id} record={m} date={timestamp(m.departure_date).toLocaleDateString()} onOpen={() => setSelected(m)}>
                     <td data-label="Type" className="capitalize">{m.movement_type}</td>
                     <td data-label="From">{m.from_location}</td>
                     <td data-label="To">{m.to_location}</td>
                     <td data-label="Handler">{m.handler || '—'}</td>
                     <td data-label="Transport" className="capitalize">{m.transport_method || '—'}</td>
                     <td data-label="Purpose">{m.purpose || '—'}</td>
-                  </tr>
+                  </RecordRow>
                 ))}
               </tbody>
             </table>
@@ -474,6 +417,15 @@ export default function AnimalDetailPage() {
           </div>
         )}
       </div>
+      {selected && (
+        <RecordDialog record={selected} onClose={() => setSelected(null)}
+          onChanged={() => { setSelected(null); void loadAnimal(); }} />
+      )}
+      {action && (
+        <AnimalActionDialog action={action} onClose={() => setAction(null)}
+          onSaved={() => { setAction(null); void loadAnimal(); }}
+          onDeleted={() => navigate('/animals', { replace: true })} />
+      )}
     </div>
 
     {qrFullscreen && qrBlobUrl && (

@@ -17,6 +17,9 @@ class TreatmentCreate(BaseModel, extra="forbid", str_strip_whitespace=True):
 
 
 class TreatmentUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
+    treatment_type: Optional[Literal["medication", "surgery", "therapy", "other"]] = None
+    treatment_date: Optional[date] = None
+    administered_by: Optional[str] = Field(None, max_length=255)
     medication: Optional[str] = Field(None, max_length=255)
     dosage: Optional[str] = Field(None, max_length=100)
     next_treatment_date: Optional[date] = None

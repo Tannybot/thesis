@@ -8,6 +8,7 @@ from app.models.user import User
 from app.schemas.health_record import HealthRecordCreate, HealthRecordUpdate, HealthRecordResponse
 from app.schemas.page import RecordPage
 from app.middleware.auth import get_current_user, require_animal_access
+from app.services.record_service import apply_changes, writable_record
 
 router = APIRouter(prefix="/api/health-records", tags=["Health Records"])
 
@@ -98,16 +99,8 @@ def update_health_record(
     current_user: User = Depends(get_current_user),
 ):
     """Update a health record."""
-    record = db.query(HealthRecord).filter(HealthRecord.id == record_id).first()
-    if not record:
-        raise HTTPException(status_code=404, detail="Health record not found")
-    require_animal_access(db, record.animal_id, current_user)
-
-    update_data = data.model_dump(exclude_unset=True)
-    if "description" in update_data and update_data["description"] is None:
-        raise HTTPException(status_code=422, detail="Description cannot be null")
-    for field, value in update_data.items():
-        setattr(record, field, value)
+    record = writable_record(db, HealthRecord, record_id, current_user)
+    apply_changes(record, data)
 
     db.commit()
     db.refresh(record)
@@ -121,3 +114,17 @@ def update_health_record(
         recorder_name=record.recorder.full_name if record.recorder else "",
         created_at=record.created_at,
     )
+
+
+@router.delete("/{record_id}", status_code=204)
+def delete_health_record(
+    record_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    record = writable_record(db, HealthRecord, record_id, current_user)
+    # Deleting the health record also removes its link from each treatment.
+    if current_user.role.name != "admin" and any(t.recorded_by != current_user.id for t in record.treatments):
+        raise HTTPException(409, "An administrator must delete this record because another creator linked a treatment.")
+    db.delete(record)
+    db.commit()

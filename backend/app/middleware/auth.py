@@ -24,6 +24,11 @@ def require_animal_access(db: Session, animal_id: int, current_user: User) -> An
     return animal
 
 
+def require_creator(creator_id: int, current_user: User) -> None:
+    if current_user.role.name != "admin" and creator_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the creator or an administrator can change this record.")
+
+
 async def get_current_user(
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),

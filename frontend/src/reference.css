@@ -443,7 +443,9 @@ body { font-size: 14px; line-height: 1.58; }
 /* Animal cards size their metadata columns by usable card width. */
 .grid-animals { grid-template-columns: repeat(auto-fill, minmax(min(100%, 298px), 1fr)); }
 .animal-card { container-type: inline-size; }
-.animal-card-link { gap: 16px; }
+/* Extend the profile link to the card edges, below the separate action buttons. */
+.animal-card > .animal-card-link { position: static; gap: 16px; }
+.animal-card-link::after { content: ''; position: absolute; inset: 0; }
 .animal-card-heading {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

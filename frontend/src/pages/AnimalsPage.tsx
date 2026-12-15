@@ -57,10 +57,10 @@ function isAnimalPage(value: unknown): value is PaginatedResponse<Animal> {
     });
 }
 
-type AnimalAction = { kind: 'edit' | 'delete'; animal: Animal };
+export type AnimalAction = { kind: 'edit' | 'delete'; animal: Animal };
 
 export default function AnimalsPage() {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -125,11 +125,6 @@ export default function AnimalsPage() {
       transferred: 'badge-warning',
     };
     return `badge ${classes[status] || 'badge-active'}`;
-  }
-
-  function openAction(kind: AnimalAction['kind'], animal: Animal) {
-    setNotice('');
-    setAction({ kind, animal });
   }
 
   const closeAction = useCallback(() => setAction(null), []);
@@ -240,7 +235,8 @@ export default function AnimalsPage() {
                 className="glass-card glass-card-interactive animal-card"
                 id={`animal-card-${animal.id}`}
               >
-                <Link to={`/animals/${animal.id}`} className="animal-card-link">
+                <Link to={`/animals/${animal.id}`} className="animal-card-link"
+                  aria-label={`View ${animalTitle(animal)} (${animal.animal_uid})`}>
                   <div className="animal-card-heading">
                     <div className="animal-icon">
                       <Beef size={28} />
@@ -265,7 +261,7 @@ export default function AnimalsPage() {
                       <span className="animal-meta-icon"><Weight size={16} /></span>
                       <span className="animal-meta-copy">
                         <span className="animal-meta-label">Weight</span>
-                        <span className="animal-meta-value">{animal.weight ? `${animal.weight} kg` : 'N/A'}</span>
+                        <span className="animal-meta-value">{animal.weight != null ? `${animal.weight} kg` : 'N/A'}</span>
                       </span>
                     </div>
                     <div className="animal-meta">
@@ -278,28 +274,7 @@ export default function AnimalsPage() {
                   </div>
                 </Link>
 
-                {(isAdmin || user?.id === animal.owner_id) && (
-                  <div className="animal-card-actions" role="group" aria-label={`Actions for ${animalTitle(animal)} (${animal.animal_uid})`}>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      aria-haspopup="dialog"
-                      onClick={() => openAction('edit', animal)}
-                    >
-                      <Pencil size={15} aria-hidden="true" />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      aria-haspopup="dialog"
-                      onClick={() => openAction('delete', animal)}
-                    >
-                      <Trash2 size={15} aria-hidden="true" />
-                      Delete
-                    </button>
-                  </div>
-                )}
+                <AnimalActionButtons animal={animal} onAction={next => { setNotice(''); setAction(next); }} />
               </div>
             ))}
           </div>
@@ -339,7 +314,37 @@ export default function AnimalsPage() {
   );
 }
 
-function AnimalActionDialog({
+export function AnimalActionButtons({ animal, onAction }: {
+  animal: Animal;
+  onAction: (action: AnimalAction) => void;
+}) {
+  const { user, isAdmin } = useAuth();
+  if (!isAdmin && (!user || user.id !== animal.registered_by || user.id !== animal.owner_id)) return null;
+  return (
+    <div className="animal-card-actions" role="group" aria-label={`Actions for ${animalTitle(animal)} (${animal.animal_uid})`}>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        aria-haspopup="dialog"
+        onClick={() => onAction({ kind: 'edit', animal })}
+      >
+        <Pencil size={15} aria-hidden="true" />
+        Edit
+      </button>
+      <button
+        type="button"
+        className="btn btn-danger btn-sm"
+        aria-haspopup="dialog"
+        onClick={() => onAction({ kind: 'delete', animal })}
+      >
+        <Trash2 size={15} aria-hidden="true" />
+        Delete
+      </button>
+    </div>
+  );
+}
+
+export function AnimalActionDialog({
   action: { animal, kind },
   onClose,
   onSaved,
@@ -352,7 +357,17 @@ function AnimalActionDialog({
 }) {
   const deleting = kind === 'delete';
   const title = deleting ? 'Delete Animal' : 'Edit Animal';
-  const [name, setName] = useState(animal.name ?? '');
+  const initial = {
+    name: animal.name ?? '', breed: animal.breed ?? '', gender: animal.gender,
+    weight: animal.weight?.toString() ?? '', date_of_birth: animal.date_of_birth ?? '',
+    growth_stage: animal.growth_stage ?? '', notes: animal.notes ?? '',
+  };
+  const [form, setForm] = useState(initial);
+  const changes = Object.fromEntries(
+    (Object.keys(initial) as (keyof typeof initial)[])
+      .filter(key => form[key].trim() !== initial[key])
+      .map(key => [key, key === 'weight' && form[key] ? Number(form[key]) : form[key].trim() || null])
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -369,8 +384,7 @@ function AnimalActionDialog({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (submitting) return;
-    const cleanName = name.trim();
-    if (!deleting && cleanName.length < 2) {
+    if (!deleting && typeof changes.name === 'string' && changes.name.length < 2) {
       setError('Enter a name with at least 2 characters.');
       input.current?.focus();
       return;
@@ -383,7 +397,7 @@ function AnimalActionDialog({
         await api.delete(`/animals/${animal.id}`);
         onDeleted();
       } else {
-        const response = await api.put<Animal>(`/animals/${animal.id}`, { name: cleanName });
+        const response = await api.put<Animal>(`/animals/${animal.id}`, changes);
         onSaved(response.data);
       }
     } catch (err) {
@@ -415,20 +429,45 @@ function AnimalActionDialog({
               vaccination, and movement records. This cannot be undone.
             </p>
           ) : (
-            <div>
-              <label className="input-label" htmlFor="edit-animal-name">Animal Name *</label>
-              <input
-                ref={input}
-                id="edit-animal-name"
-                className="input-field"
-                value={name}
-                onChange={(event) => { setName(event.target.value); setError(''); }}
-                minLength={2}
-                maxLength={100}
-                disabled={submitting}
-                required
-              />
-            </div>
+            <fieldset className="grid grid-cols-1 min-[480px]:grid-cols-2" disabled={submitting}>
+              <div>
+                <label className="input-label" htmlFor="edit-animal-name">Animal Name</label>
+                <input ref={input} id="edit-animal-name" className="input-field" value={form.name}
+                  onChange={event => { setForm({ ...form, name: event.target.value }); setError(''); }} maxLength={100} />
+              </div>
+              <div>
+                <label className="input-label" htmlFor="edit-animal-breed">Breed</label>
+                <input id="edit-animal-breed" className="input-field" value={form.breed} maxLength={100}
+                  onChange={event => setForm({ ...form, breed: event.target.value })} />
+              </div>
+              <div>
+                <label className="input-label" htmlFor="edit-animal-gender">Gender *</label>
+                <select id="edit-animal-gender" className="input-field" value={form.gender} required
+                  onChange={event => setForm({ ...form, gender: event.target.value })}>
+                  <option value="male">Male</option><option value="female">Female</option>
+                </select>
+              </div>
+              <div>
+                <label className="input-label" htmlFor="edit-animal-weight">Weight (kg)</label>
+                <input id="edit-animal-weight" className="input-field" type="number" min="0" step="any" value={form.weight}
+                  onChange={event => setForm({ ...form, weight: event.target.value })} />
+              </div>
+              <div>
+                <label className="input-label" htmlFor="edit-animal-stage">Growth Stage</label>
+                <input id="edit-animal-stage" className="input-field" value={form.growth_stage} maxLength={50}
+                  onChange={event => setForm({ ...form, growth_stage: event.target.value })} />
+              </div>
+              <div>
+                <label className="input-label" htmlFor="edit-animal-birth">Date of Birth</label>
+                <input id="edit-animal-birth" className="input-field" type="date" value={form.date_of_birth}
+                  onChange={event => setForm({ ...form, date_of_birth: event.target.value })} />
+              </div>
+              <div className="col-span-full">
+                <label className="input-label" htmlFor="edit-animal-notes">Notes</label>
+                <textarea id="edit-animal-notes" className="input-field" rows={3} value={form.notes} maxLength={8000}
+                  onChange={event => setForm({ ...form, notes: event.target.value })} />
+              </div>
+            </fieldset>
           )}
           {error && <div className="form-error" role="alert">{error}</div>}
         </div>
@@ -439,7 +478,7 @@ function AnimalActionDialog({
           <button
             type="submit"
             className={deleting ? 'btn btn-danger' : 'btn btn-primary'}
-            disabled={submitting || (!deleting && name.trim() === animal.name)}
+            disabled={submitting || (!deleting && !Object.keys(changes).length)}
           >
             {submitting && <span className="spinner w-4 h-4 border-2" aria-hidden="true" />}
             {deleting ? (submitting ? 'Deleting...' : 'Delete Animal') : (submitting ? 'Saving...' : 'Save Changes')}

@@ -15,6 +15,10 @@ class VaccinationCreate(BaseModel, extra="forbid", str_strip_whitespace=True):
 
 
 class VaccinationUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
+    vaccine_name: Optional[str] = Field(None, min_length=1, max_length=255)
+    batch_number: Optional[str] = Field(None, max_length=100)
+    vaccination_date: Optional[date] = None
+    administered_by: Optional[str] = Field(None, max_length=255)
     next_due_date: Optional[date] = None
     notes: Optional[str] = Field(None, max_length=8000)
 

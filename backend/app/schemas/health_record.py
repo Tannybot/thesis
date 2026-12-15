@@ -14,6 +14,8 @@ class HealthRecordCreate(BaseModel, extra="forbid", str_strip_whitespace=True):
 
 
 class HealthRecordUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
+    record_type: Optional[Literal["checkup", "disease", "mortality", "observation"]] = None
+    record_date: Optional[date] = None
     description: Optional[str] = Field(None, min_length=1, max_length=8000)
     severity: Optional[Literal["low", "medium", "high", "critical"]] = None
     diagnosis: Optional[str] = Field(None, max_length=255)

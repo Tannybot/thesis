@@ -19,6 +19,13 @@ class MovementCreate(BaseModel, extra="forbid", str_strip_whitespace=True):
 
 
 class MovementUpdate(BaseModel, extra="forbid", str_strip_whitespace=True):
+    movement_type: Optional[Literal["transfer", "transport", "sale", "slaughter"]] = None
+    from_location: Optional[str] = Field(None, min_length=1, max_length=255)
+    to_location: Optional[str] = Field(None, min_length=1, max_length=255)
+    departure_date: Optional[datetime] = None
+    transport_method: Optional[str] = Field(None, max_length=100)
+    purpose: Optional[str] = Field(None, max_length=255)
+    buyer_info: Optional[str] = Field(None, max_length=500)
     arrival_date: Optional[datetime] = None
     handler: Optional[str] = Field(None, max_length=255)
     notes: Optional[str] = Field(None, max_length=8000)

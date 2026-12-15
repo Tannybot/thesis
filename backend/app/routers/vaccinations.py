@@ -1,5 +1,5 @@
 """Vaccinations router."""
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.models.vaccination import Vaccination
@@ -8,6 +8,7 @@ from app.models.user import User
 from app.schemas.vaccination import VaccinationCreate, VaccinationUpdate, VaccinationResponse
 from app.schemas.page import RecordPage
 from app.middleware.auth import get_current_user, require_animal_access
+from app.services.record_service import apply_changes, writable_record
 
 router = APIRouter(prefix="/api/vaccinations", tags=["Vaccinations"])
 
@@ -105,14 +106,8 @@ def update_vaccination(
     current_user: User = Depends(get_current_user),
 ):
     """Update a vaccination record."""
-    vaccination = db.query(Vaccination).filter(Vaccination.id == vaccination_id).first()
-    if not vaccination:
-        raise HTTPException(status_code=404, detail="Vaccination not found")
-    require_animal_access(db, vaccination.animal_id, current_user)
-
-    update_data = data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(vaccination, field, value)
+    vaccination = writable_record(db, Vaccination, vaccination_id, current_user)
+    apply_changes(vaccination, data)
 
     db.commit()
     db.refresh(vaccination)
@@ -129,3 +124,14 @@ def update_vaccination(
         recorder_name=vaccination.recorder.full_name if vaccination.recorder else "",
         notes=vaccination.notes, created_at=vaccination.created_at,
     )
+
+
+@router.delete("/{vaccination_id}", status_code=204)
+def delete_vaccination(
+    vaccination_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    vaccination = writable_record(db, Vaccination, vaccination_id, current_user)
+    db.delete(vaccination)
+    db.commit()

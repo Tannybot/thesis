@@ -9,6 +9,7 @@ from app.models.user import User
 from app.schemas.treatment import TreatmentCreate, TreatmentUpdate, TreatmentResponse
 from app.schemas.page import RecordPage
 from app.middleware.auth import get_current_user, require_animal_access
+from app.services.record_service import apply_changes, writable_record
 
 router = APIRouter(prefix="/api/treatments", tags=["Treatments"])
 
@@ -115,14 +116,8 @@ def update_treatment(
     current_user: User = Depends(get_current_user),
 ):
     """Update a treatment record."""
-    treatment = db.query(Treatment).filter(Treatment.id == treatment_id).first()
-    if not treatment:
-        raise HTTPException(status_code=404, detail="Treatment not found")
-    require_animal_access(db, treatment.animal_id, current_user)
-
-    update_data = data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(treatment, field, value)
+    treatment = writable_record(db, Treatment, treatment_id, current_user)
+    apply_changes(treatment, data)
 
     db.commit()
     db.refresh(treatment)
@@ -140,3 +135,14 @@ def update_treatment(
         recorder_name=treatment.recorder.full_name if treatment.recorder else "",
         notes=treatment.notes, created_at=treatment.created_at,
     )
+
+
+@router.delete("/{treatment_id}", status_code=204)
+def delete_treatment(
+    treatment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    treatment = writable_record(db, Treatment, treatment_id, current_user)
+    db.delete(treatment)
+    db.commit()

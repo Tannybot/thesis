@@ -62,6 +62,67 @@ class SecurityHTTPTests(unittest.TestCase):
             self.assertEqual(account.role.name, "user")
             self.assertTrue(account.hashed_password.startswith("$argon2id$"))
 
+    def test_record_creator_and_admin_permissions(self):
+        self.register()
+        owner = {"Authorization": "Bearer " + self.login()["access_token"]}
+        self.credentials["email"] = "admin@example.org"
+        self.register()
+        with self.sessions() as db:
+            user, admin = db.query(User).order_by(User.id).all()
+            admin.role = db.query(Role).filter_by(name="admin").one()
+            for index, creator in enumerate((user, admin), 1):
+                db.add(Animal(animal_uid=f"TEST-{index}", species="goat", gender="female",
+                              owner_id=user.id, registered_by=creator.id))
+            db.commit()
+        admin = {"Authorization": "Bearer " + self.login()["access_token"]}
+
+        # An assigned owner can see an animal registered by someone else.
+        assigned = "/api/animals/2"
+        self.assertEqual(self.client.get(assigned, headers=owner).status_code, 200)
+        self.assertEqual(self.client.put(assigned, headers=owner, json={"name": "Renamed"}).status_code, 403)
+        self.assertEqual(self.client.delete(assigned, headers=owner).status_code, 403)
+        self.assertEqual(self.client.put(assigned, headers=admin, json={"name": "Renamed"}).status_code, 200)
+        self.assertEqual(self.client.delete(assigned, headers=admin).status_code, 200)
+
+        changed = self.client.put("/api/animals/1", headers=owner, json={"weight": 45.5, "notes": "Updated"})
+        self.assertEqual(changed.status_code, 200)
+        self.assertEqual(changed.json()["weight"], 45.5)
+        self.assertEqual(changed.json()["notes"], "Updated")
+        for invalid in ({"registered_by": 2}, {"owner_id": 2}, {"gender": None}, {"weight": -1}):
+            self.assertEqual(self.client.put("/api/animals/1", headers=owner, json=invalid).status_code, 422)
+
+        day = "2026-03-20"
+        for path, data, change in (
+            ("health-records", dict(record_type="checkup", description="Original", record_date=day), dict(description="Updated")),
+            ("treatments", dict(treatment_type="therapy", treatment_date=day), dict(dosage="Updated")),
+            ("vaccinations", dict(vaccine_name="Original", vaccination_date=day), dict(vaccine_name="Updated")),
+            ("movements", dict(movement_type="transport", from_location="Barn", to_location="Field",
+                               departure_date=day + "T09:00:00Z"), dict(to_location="Updated")),
+        ):
+            with self.subTest(path=path):
+                url = f"/api/{path}/"
+                body = dict(data, animal_id=1)
+                mine = self.client.post(url, headers=owner, json=body).json()
+                theirs = self.client.post(url, headers=admin, json=body).json()
+                own_url, other_url = url + str(mine["id"]), url + str(theirs["id"])
+                self.assertEqual(self.client.get(url, headers=owner).json()["total"], 2)
+                self.assertEqual(self.client.put(other_url, headers=owner, json=change).status_code, 403)
+                self.assertEqual(self.client.delete(other_url, headers=owner).status_code, 403)
+                self.assertEqual(self.client.delete("/api/animals/1", headers=owner).status_code, 409)
+                self.assertEqual(self.client.delete(other_url, headers=admin).status_code, 204)
+                for actor in (owner, admin):
+                    response = self.client.put(own_url, headers=actor, json=change)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertTrue(change.items() <= response.json().items())
+                    self.assertEqual(response.json()["recorded_by"], mine["recorded_by"])
+                self.assertEqual(self.client.put(own_url, headers=owner, json={"recorded_by": 2}).status_code, 422)
+                self.assertEqual(self.client.delete(own_url, headers=owner).status_code, 204)
+                self.assertEqual(self.client.delete(own_url, headers=owner).status_code, 404)
+                extra = self.client.post(url, headers=owner, json=body).json()
+                self.assertEqual(self.client.delete(url + str(extra["id"]), headers=admin).status_code, 204)
+                self.assertEqual(self.client.get(url, headers=owner).json()["total"], 0)
+        self.assertEqual(self.client.delete("/api/animals/1", headers=owner).status_code, 200)
+
     def test_private_photo_lifecycle_and_animal_deletion(self):
         self.register()
         with self.sessions() as db:

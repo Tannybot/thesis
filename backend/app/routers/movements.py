@@ -1,6 +1,6 @@
 """Movements / Supply Chain router."""
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.models.movement import Movement
@@ -12,8 +12,25 @@ from app.models.user import User
 from app.schemas.movement import MovementCreate, MovementUpdate, MovementResponse, TimelineEvent
 from app.schemas.page import RecordPage
 from app.middleware.auth import get_current_user, require_animal_access
+from app.services.record_service import apply_changes, writable_record
 
 router = APIRouter(prefix="/api/movements", tags=["Supply Chain / Movements"])
+STATUS_BY_TYPE = {"sale": "sold", "slaughter": "deceased"}
+
+
+def refresh_movement_status(db: Session, animal: Animal) -> None:
+    """Replay the status changes in logging order after a correction or removal."""
+    db.flush()
+    latest = (
+        db.query(Movement)
+        .filter(Movement.animal_id == animal.id, Movement.movement_type.in_(STATUS_BY_TYPE))
+        .order_by(Movement.created_at.desc(), Movement.id.desc())
+        .first()
+    )
+    if latest:
+        animal.status = STATUS_BY_TYPE[latest.movement_type]
+    elif animal.status in STATUS_BY_TYPE.values():
+        animal.status = "active"
 
 
 @router.get("/", response_model=RecordPage[MovementResponse])
@@ -61,10 +78,8 @@ def create_movement(
     db.add(movement)
 
     # Auto-update animal status for sale/slaughter movements
-    if data.movement_type == "sale":
-        animal.status = "sold"
-    elif data.movement_type == "slaughter":
-        animal.status = "deceased"
+    if data.movement_type in STATUS_BY_TYPE:
+        animal.status = STATUS_BY_TYPE[data.movement_type]
 
     db.commit()
     db.refresh(movement)
@@ -190,14 +205,11 @@ def update_movement(
     current_user: User = Depends(get_current_user),
 ):
     """Update a movement record (e.g., set arrival date)."""
-    movement = db.query(Movement).filter(Movement.id == movement_id).first()
-    if not movement:
-        raise HTTPException(status_code=404, detail="Movement not found")
-    require_animal_access(db, movement.animal_id, current_user)
-
-    update_data = data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(movement, field, value)
+    movement = writable_record(db, Movement, movement_id, current_user)
+    old_type = movement.movement_type
+    apply_changes(movement, data)
+    if old_type != movement.movement_type and (old_type in STATUS_BY_TYPE or movement.movement_type in STATUS_BY_TYPE):
+        refresh_movement_status(db, movement.animal)
 
     db.commit()
     db.refresh(movement)
@@ -217,3 +229,17 @@ def update_movement(
         recorder_name=movement.recorder.full_name if movement.recorder else "",
         notes=movement.notes, created_at=movement.created_at,
     )
+
+
+@router.delete("/{movement_id}", status_code=204)
+def delete_movement(
+    movement_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    movement = writable_record(db, Movement, movement_id, current_user)
+    animal = movement.animal
+    db.delete(movement)
+    if movement.movement_type in STATUS_BY_TYPE:
+        refresh_movement_status(db, animal)
+    db.commit()
