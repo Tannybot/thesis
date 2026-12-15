@@ -587,6 +587,18 @@ body { font-size: 14px; line-height: 1.58; }
 .timeline-item .flex { flex-wrap: wrap; }
 .qr-fullscreen-code { width: min(100%, 72vw, 50dvh, 460px); }
 .qr-fullscreen-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+.qr-fullscreen-panel:has(.qr-fullscreen-photo) {
+  gap: clamp(12px, 2dvh, 20px);
+  padding-bottom: clamp(14px, 2.5dvh, 38px);
+}
+.qr-fullscreen-photo { max-width: 128px; max-height: min(80px, 10dvh); }
+.qr-fullscreen-panel:has(.qr-fullscreen-photo) .qr-fullscreen-code {
+  /* Reserve space for the photo, identity and actions on short screens. */
+  max-width: max(180px, 85dvh - 270px);
+}
+@media (min-width: 640px) {
+  .qr-fullscreen-panel:has(.qr-fullscreen-photo) { padding-top: clamp(16px, 2.5dvh, 38px); }
+}
 @container (max-width: 660px) {
   .animal-detail-hero { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
   .animal-detail-metrics { grid-column: 1 / -1; grid-auto-columns: minmax(0, 1fr); max-width: none; }
@@ -621,6 +633,7 @@ body { font-size: 14px; line-height: 1.58; }
 }
 @media (max-width: 379px) {
   .animal-detail-qr-box { width: 96px; }
+  .qr-fullscreen-actions .btn { padding-inline: 8px; }
   .animal-detail-hero { gap: 8px; }
   .animal-detail-chip { padding-inline: 8px; }
 }

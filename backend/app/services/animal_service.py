@@ -3,11 +3,12 @@ Animal service — business logic for animal registration, UID generation, etc.
 """
 import os
 import secrets
+from base64 import b64encode
 from string import ascii_uppercase, digits
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
-from app.models.animal import Animal
+from app.models.animal import Animal, AnimalPhoto
 from app.models.qr_code import QRCode
 from app.models.user import User
 from app.middleware.auth import require_animal_access, require_creator
@@ -15,6 +16,18 @@ from app.schemas.animal import AnimalCreate, AnimalUpdate
 from app.services.qr_service import generate_qr_code
 
 SERIAL_ALPHABET = ascii_uppercase + digits
+
+
+def get_scan_thumbnail(db: Session, animal_id: int) -> str | None:
+    """Match the first gallery tile without loading the private gallery."""
+    thumbnail = (
+        db.query(AnimalPhoto.thumbnail)
+        .filter(AnimalPhoto.animal_id == animal_id)
+        .order_by(AnimalPhoto.id.desc())
+        .limit(1)
+        .scalar()
+    )
+    return b64encode(thumbnail).decode("ascii") if thumbnail else None
 
 
 def generate_animal_uid(species: str) -> str:

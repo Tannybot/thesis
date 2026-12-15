@@ -11,6 +11,7 @@ import CollapsibleText from '@/components/ui/CollapsibleText';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 import PageHeader from '@/components/ui/PageHeader';
 import AnimalGallery from '@/components/AnimalGallery';
+import AnimalThumbnail from '@/components/AnimalThumbnail';
 import RecordDialog from '@/components/records/RecordDialog';
 import RecordRow from '@/components/records/RecordRow';
 import { timestamp, type AnimalRecord } from '@/components/records/fields';
@@ -47,6 +48,7 @@ export default function AnimalDetailPage() {
   const [loading, setLoading] = useState(true);
   const [qrBroken, setQrBroken] = useState(false);
   const [qrBlobUrl, setQrBlobUrl] = useState<string | null>(null);
+  const [qrThumbnail, setQrThumbnail] = useState<string | null>(null);
   const [qrFullscreen, setQrFullscreen] = useState(false);
   const [error, setError] = useState('');
   const qrDialogRef = useRef<HTMLDivElement>(null);
@@ -97,6 +99,7 @@ export default function AnimalDetailPage() {
     setError('');
     setAnimal(null);
     setQrBlobUrl(null);
+    setQrThumbnail(null);
     setQrBroken(false);
     try {
       const [animalRes, timelineRes] = await Promise.all([
@@ -283,7 +286,7 @@ export default function AnimalDetailPage() {
       </div>
 
       <div hidden={activeTab !== 'overview'}>
-        <AnimalGallery key={animal.id} animalId={animal.id} uid={animal.animal_uid} />
+        <AnimalGallery key={animal.id} animalId={animal.id} uid={animal.animal_uid} onThumbnailChange={setQrThumbnail} />
       </div>
 
       {/* Tab content */}
@@ -450,10 +453,17 @@ export default function AnimalDetailPage() {
             <img src={qrBlobUrl} alt={`QR Code for ${animal.animal_uid}`} />
           </div>
 
-          <div className="qr-fullscreen-copy">
-            <span>Scan QR Code</span>
-            <strong>{animal.animal_uid}</strong>
-            <p>{animal.name || 'Livestock traceability record'}</p>
+          <div className="flex max-w-full flex-col items-center gap-3">
+            <AnimalThumbnail
+              thumbnail={qrThumbnail}
+              uid={animal.animal_uid}
+              className="qr-fullscreen-photo"
+            />
+            <div className="qr-fullscreen-copy min-w-0 wrap-anywhere">
+              <span>Scan QR Code</span>
+              <strong>{animal.animal_uid}</strong>
+              <p>{animal.name || 'Livestock traceability record'}</p>
+            </div>
           </div>
 
           <div className="qr-fullscreen-actions">

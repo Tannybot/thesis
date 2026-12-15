@@ -39,7 +39,13 @@ async function preparePhoto(file: File) {
   }
 }
 
-export default function AnimalGallery({ animalId, uid }: { animalId: number; uid: string }) {
+type GalleryProps = {
+  animalId: number;
+  uid: string;
+  onThumbnailChange: (thumbnail: string | null) => void;
+};
+
+export default function AnimalGallery({ animalId, uid, onThumbnailChange }: GalleryProps) {
   const path = `/animals/${animalId}/photos`;
   const picker = useRef<HTMLInputElement>(null);
   const uploads = useRef<AbortController | null>(null);
@@ -51,8 +57,13 @@ export default function AnimalGallery({ animalId, uid }: { animalId: number; uid
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
   const photos = gallery?.photos ?? [];
+  const thumbnail = photos[0]?.thumbnail ?? null;
   const full = gallery && photos.length >= gallery.limit;
   const disabled = !gallery || !!progress || !!full;
+
+  useEffect(() => {
+    onThumbnailChange(thumbnail);
+  }, [thumbnail, onThumbnailChange]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -120,6 +131,7 @@ export default function AnimalGallery({ animalId, uid }: { animalId: number; uid
               {progress || (full ? `Photo limit reached (${gallery.limit}).` :
                 !gallery && !error ? 'Loading photos…' : 'Drop photos here or choose files. JPEG, PNG or WebP up to 15 MB each.')}
             </p>
+            <p>Anyone with the QR link can see a thumbnail of the newest photo.</p>
           </div>
           <input
             ref={picker} type="file" multiple hidden accept="image/jpeg,image/png,image/webp"

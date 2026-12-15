@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Beef, HeartPulse, ShieldCheck, Truck } from 'lucide-react';
 import api from '@/lib/api';
+import AnimalThumbnail from '@/components/AnimalThumbnail';
 import AppLogo from '@/components/ui/AppLogo';
 import PageSkeleton from '@/components/ui/PageSkeleton';
 
 interface PublicTraceRecord {
   animal: {
     animal_uid: string;
+    thumbnail: string | null;
     name: string | null;
     species: string;
     breed: string | null;
@@ -91,9 +93,14 @@ export default function PublicTracePage() {
       </div>
 
       <section className="glass-card p-5 sm:p-7">
-        <div className="flex flex-col lg:flex-row gap-6 lg:items-center">
-          <div className="animal-icon w-20 h-20 rounded-2xl"><Beef size={40} /></div>
-          <div className="min-w-0 flex-1">
+        <div className={`flex flex-col ${animal.thumbnail ? 'items-center gap-3 text-center' : 'gap-6 lg:flex-row lg:items-center'}`}>
+          <AnimalThumbnail
+            thumbnail={animal.thumbnail}
+            uid={animal.animal_uid}
+            className="max-h-32 max-w-44"
+            fallback={<div className="animal-icon w-20 h-20 rounded-2xl"><Beef size={40} /></div>}
+          />
+          <div className="min-w-0 max-w-full flex-1">
             <h2 className="text-2xl sm:text-3xl font-black text-white break-words">{animal.name || animal.animal_uid}</h2>
             <p className="font-mono text-sm break-all mt-2" style={{ color: 'var(--cyan)' }}>#{animal.animal_uid}</p>
           </div>

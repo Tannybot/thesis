@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 
@@ -38,11 +40,6 @@ class _AnimalProfileScreenState extends State<AnimalProfileScreen> with SingleTi
     if (mounted) setState(() { _isLoading = false; });
   }
 
-  String _getSpeciesEmoji(String species) {
-    final map = {'cattle': '🐄', 'goat': '🐐', 'sheep': '🐑', 'pig': '🐷', 'poultry': '🐔'};
-    return map[species] ?? '🐾';
-  }
-
   @override
   Widget build(BuildContext context) {
     final animal = widget.animalData;
@@ -54,43 +51,10 @@ class _AnimalProfileScreenState extends State<AnimalProfileScreen> with SingleTi
       body: Column(
         children: [
           // Animal header card
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF334155)),
-            ),
-            child: Row(
-              children: [
-                Text(_getSpeciesEmoji(animal['species'] ?? ''), style: const TextStyle(fontSize: 48)),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(animal['name'] ?? 'N/A',
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
-                      Text(animal['animal_uid'] ?? '',
-                        style: const TextStyle(fontSize: 14, color: Color(0xFF10B981), fontFamily: 'monospace')),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8, runSpacing: 4,
-                        children: [
-                          _buildChip(animal['species'] ?? ''),
-                          _buildChip(animal['breed'] ?? 'N/A'),
-                          _buildChip(animal['gender'] ?? ''),
-                          if (animal['weight'] != null) _buildChip('${animal['weight']} kg'),
-                          if (animal['growth_stage'] != null) _buildChip(animal['growth_stage']),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.55),
+            child: SingleChildScrollView(
+              child: AnimalProfileHeader(animal: animal),
             ),
           ),
 
@@ -124,17 +88,6 @@ class _AnimalProfileScreenState extends State<AnimalProfileScreen> with SingleTi
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildChip(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFF334155),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(text, style: const TextStyle(fontSize: 12, color: Color(0xFFCBD5E1))),
     );
   }
 
@@ -220,5 +173,102 @@ class _AnimalProfileScreenState extends State<AnimalProfileScreen> with SingleTi
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+}
+
+class AnimalProfileHeader extends StatelessWidget {
+  final Map<String, dynamic> animal;
+
+  const AnimalProfileHeader({super.key, required this.animal});
+
+  @override
+  Widget build(BuildContext context) {
+    final thumbnail = animal['thumbnail'];
+    final hasPhoto = thumbnail is String && thumbnail.isNotEmpty;
+    final align = hasPhoto ? TextAlign.center : TextAlign.start;
+    final details = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: hasPhoto ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        Text(animal['name'] ?? 'N/A', textAlign: align,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+        Text(animal['animal_uid'] ?? '', textAlign: align,
+          style: const TextStyle(fontSize: 14, color: Color(0xFF10B981), fontFamily: 'monospace')),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: hasPhoto ? WrapAlignment.center : WrapAlignment.start,
+          spacing: 8, runSpacing: 4,
+          children: [
+            _buildChip(animal['species'] ?? ''),
+            _buildChip(animal['breed'] ?? 'N/A'),
+            _buildChip(animal['gender'] ?? ''),
+            if (animal['weight'] != null) _buildChip('${animal['weight']} kg'),
+            if (animal['growth_stage'] != null) _buildChip(animal['growth_stage']),
+          ],
+        ),
+      ],
+    );
+    final photo = _buildPhoto(context, thumbnail);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF334155)),
+      ),
+      child: hasPhoto
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
+              photo, const SizedBox(height: 12), details,
+            ])
+          : Row(children: [
+              photo, const SizedBox(width: 16), Expanded(child: details),
+            ]),
+    );
+  }
+
+  Widget _buildChip(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFF334155),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(text, style: const TextStyle(fontSize: 12, color: Color(0xFFCBD5E1))),
+    );
+  }
+
+  Widget _buildPhoto(BuildContext context, Object? thumbnail) {
+    const icons = {'cattle': '🐄', 'goat': '🐐', 'sheep': '🐑', 'pig': '🐷', 'poultry': '🐔'};
+    final fallback = Text(icons[animal['species']] ?? '🐾',
+        style: const TextStyle(fontSize: 48));
+    if (thumbnail is! String || thumbnail.isEmpty) return fallback;
+
+    try {
+      final photo = ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.memory(
+          base64Decode(thumbnail),
+          width: 128,
+          height: 88,
+          fit: BoxFit.contain,
+          semanticLabel: 'Photo of ${animal['animal_uid']}',
+          errorBuilder: (_, __, ___) => fallback,
+        ),
+      );
+      if (MediaQuery.disableAnimationsOf(context)) return photo;
+      return TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOut,
+        builder: (_, opacity, child) => Opacity(opacity: opacity, child: child),
+        child: photo,
+      );
+    } on FormatException {
+      return fallback;
+    }
   }
 }

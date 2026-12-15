@@ -16,6 +16,7 @@ from app.config import Settings, settings
 from app.database import Base, get_db
 from app.main import app
 from app.models.animal import Animal, AnimalPhoto
+from app.models.qr_code import QRCode
 from app.middleware.security import InMemoryRateLimiter
 from app.models.role import Role
 from app.models.user import User
@@ -160,7 +161,10 @@ class SecurityHTTPTests(unittest.TestCase):
         self.assertEqual(self.client.put(photo, headers=headers, json=caption).status_code, 200)
         gallery = self.client.get(path, headers=headers).json()
         self.assertEqual(gallery["photos"][0]["caption"], "Week two")
-        self.assertNotIn("photos", self.client.get("/api/trace/LV-GOAT-2026-ABC123").json()["animal"])
+        trace = self.client.get("/api/trace/LV-GOAT-2026-ABC123").json()["animal"]
+        self.assertEqual(trace["thumbnail"], info["thumbnail"])
+        for private_field in ("photos", "caption", "image"):
+            self.assertNotIn(private_field, trace)
 
         self.credentials["email"] = "other@example.org"
         self.register()
@@ -180,6 +184,46 @@ class SecurityHTTPTests(unittest.TestCase):
         self.assertEqual(self.client.delete("/api/animals/1", headers=headers).status_code, 200)
         with self.sessions() as db:
             self.assertEqual(db.query(AnimalPhoto).count(), 0)
+
+    def test_qr_preview_uses_newest_photo_for_scanned_animal_only(self):
+        self.register()
+        headers = {"Authorization": "Bearer " + self.login()["access_token"]}
+        uid = "LV-GOAT-2026-ABC123"
+        with self.sessions() as db:
+            owner = db.query(User).one()
+            for animal_uid in (uid, "LV-GOAT-2026-ABC124"):
+                db.add(Animal(animal_uid=animal_uid, species="goat", gender="female",
+                              owner_id=owner.id, registered_by=owner.id))
+            db.commit()
+
+        def upload(animal_id, color):
+            buffer = BytesIO()
+            Image.new("RGB", (400, 300), color).save(buffer, "JPEG")
+            result = self.client.post(f"/api/animals/{animal_id}/photos", content=buffer.getvalue(),
+                                      headers={**headers, "Content-Type": "image/jpeg"})
+            self.assertEqual(result.status_code, 201)
+            return result.json()
+
+        def check_previews(expected):
+            public = self.client.get(f"/api/trace/{uid}")
+            mobile = self.client.get(f"/api/animals/uid/{uid}", headers=headers)
+            self.assertEqual(public.json()["animal"]["thumbnail"], expected)
+            self.assertEqual(mobile.json()["thumbnail"], expected)
+
+        first = upload(1, "red")
+        newest = upload(1, "blue")
+        upload(2, "green")
+        check_previews(newest["thumbnail"])
+        self.client.delete(f"/api/animals/1/photos/{newest['id']}", headers=headers)
+        check_previews(first["thumbnail"])
+        self.client.delete(f"/api/animals/1/photos/{first['id']}", headers=headers)
+        check_previews(None)
+
+        upload(1, "red")
+        with self.sessions() as db:
+            db.add(QRCode(animal_id=1, qr_data=uid, qr_image_path="unused", is_active=False))
+            db.commit()
+        self.assertEqual(self.client.get(f"/api/trace/{uid}").status_code, 404)
 
     def test_cookie_session_requires_browser_headers_and_revokes_on_logout(self):
         self.register()

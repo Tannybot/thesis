@@ -73,6 +73,10 @@ class AnimalDetailResponse(AnimalResponse):
     movements_count: int = 0
 
 
+class AnimalScanResponse(AnimalDetailResponse):
+    thumbnail: Optional[str] = None
+
+
 class AnimalListResponse(BaseModel):
     animals: list[AnimalResponse]
     total: int

@@ -8,9 +8,11 @@ from app.models.animal import Animal
 from app.models.user import User
 from app.schemas.animal import (
     AnimalCreate, AnimalBatchCreate, AnimalUpdate,
-    AnimalDeleteResponse, AnimalResponse, AnimalDetailResponse, AnimalListResponse,
+    AnimalDeleteResponse, AnimalResponse, AnimalDetailResponse, AnimalListResponse, AnimalScanResponse,
 )
-from app.services.animal_service import create_animal, delete_animal as delete_animal_record, update_animal, get_animals
+from app.services.animal_service import (
+    create_animal, delete_animal as delete_animal_record, update_animal, get_animals, get_scan_thumbnail,
+)
 from app.middleware.auth import get_current_user, require_user_or_admin
 
 router = APIRouter(prefix="/api/animals", tags=["Animals"])
@@ -134,7 +136,7 @@ def get_animal(
     )
 
 
-@router.get("/uid/{animal_uid}", response_model=AnimalDetailResponse)
+@router.get("/uid/{animal_uid}", response_model=AnimalScanResponse)
 def get_animal_by_uid(
     animal_uid: str,
     db: Session = Depends(get_db),
@@ -147,7 +149,8 @@ def get_animal_by_uid(
     if current_user.role.name != "admin" and animal.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    return AnimalDetailResponse(
+    return AnimalScanResponse(
+        thumbnail=get_scan_thumbnail(db, animal.id),
         id=animal.id, animal_uid=animal.animal_uid, name=animal.name,
         species=animal.species, breed=animal.breed,
         date_of_birth=animal.date_of_birth, gender=animal.gender,

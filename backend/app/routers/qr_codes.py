@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models.animal import Animal
 from app.models.qr_code import QRCode
 from app.models.user import User
+from app.services.animal_service import get_scan_thumbnail
 from app.services.qr_service import build_qr_data, generate_qr_code, resolve_qr_code_path
 from app.middleware.auth import get_current_user
 
@@ -30,10 +31,11 @@ def _ensure_animal_access(animal: Animal, current_user: User):
         raise HTTPException(status_code=403, detail="Not authorized")
 
 
-def _public_trace_response(animal: Animal) -> dict:
+def _public_trace_response(animal: Animal, thumbnail: str | None) -> dict:
     return {
         "animal": {
             "animal_uid": animal.animal_uid,
+            "thumbnail": thumbnail,
             "name": animal.name,
             "species": animal.species,
             "breed": animal.breed,
@@ -170,4 +172,4 @@ def public_trace_animal(qr_token: str, db: Session = Depends(get_db)):
     if animal.qr_code and not animal.qr_code.is_active:
         _not_found()
 
-    return _public_trace_response(animal)
+    return _public_trace_response(animal, get_scan_thumbnail(db, animal.id))
